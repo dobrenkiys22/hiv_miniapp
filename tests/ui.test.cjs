@@ -8,7 +8,9 @@ before(async () => { browser = await chromium.launch({ channel: 'chrome' }); });
 after(async () => { await browser?.close(); });
 
 // Runs inside each fresh browser context. Never load the real Firebase SDK.
-function fakeFirebase() {
+function fakeFirebase({ peer, request, denied, outside }) {
+  window.readAttempts = 0;
+  if (!outside) window.Telegram = { WebApp: { initData:'signed-test', ready() {}, expand() {}, close() { localStorage.setItem('test-closed','yes'); } } };
   const data = window.testData = {
     config: { main: { periodStart: 1, periodEnd: 15, month: 'август', year: 2030, managerPin: '3210' } },
     employees: { alice: { name: 'Алиса Тест', pin: '1234', dept: 'Зал', sub: 'Офики', order: 1, vacationDays: [3] } },
@@ -16,7 +18,14 @@ function fakeFirebase() {
     schedules: { '2030_август_1-15': { cells: { alice: { days: { 1: 'У' } } }, managers: {} } },
     wishes: {}, events: {}, swapRequests: {}, anonymousFeedback: {}
   };
+  if (peer) {
+    data.employees.eva = { name: 'Ева Тест', pin: '8765', dept: 'Зал', sub: 'Офики', order: 2 };
+    data.schedules['2030_август_1-15'].cells.eva = { days: { 1: 'В' } };
+  }
+  if (request) data.swapRequests.example = request;
   function ref(name, id) {
+    window.readAttempts++;
+    if (denied) throw Error('permission-denied');
     const rows = data[name];
     if (!rows) throw Error(name);
     function snapshot() {
@@ -28,6 +37,20 @@ function fakeFirebase() {
       snapshot, doc: key => ref(name, key), async get() { return snapshot(); },
       where() { return this; }, orderBy() { return this; }, limit() { return this; },
       onSnapshot(fn) { queueMicrotask(() => fn(snapshot())); return () => {}; },
+      async add(value) {
+        if (name !== 'swapRequests') throw Error('Unexpected add');
+        rows.example = structuredClone(value);
+        return { id: 'example' };
+      },
+      async update(patch) {
+        if (!['swapRequests', 'schedules'].includes(name)) throw Error('Unexpected update');
+        for (const [path, value] of Object.entries(patch)) {
+          const keys = path.split('.');
+          const key = keys.pop();
+          const target = keys.reduce((obj, k) => obj[k], rows[id]);
+          target[key] = structuredClone(value);
+        }
+      },
       async set(value) {
         if (name !== 'wishes') throw Error('Unexpected write: ' + name);
         rows[id] = structuredClone(value);
@@ -38,7 +61,7 @@ function fakeFirebase() {
   window.firebase = { apps: [], initializeApp() {}, firestore: () => ({ collection: ref }) };
 }
 
-async function open(t, admin = false) {
+async function open(t, admin = false, options = {}) {
   const page = await browser.newPage({
     viewport: admin ? { width: 1440, height: 900 } : { width: 390, height: 844 },
     serviceWorkers: 'block', offline: true
@@ -51,10 +74,19 @@ async function open(t, admin = false) {
   const file = admin ? 'admin.html' : 'index.html';
   const base = 'https://app.test/hiv_miniapp/';
   const url = base + file;
-  await page.addInitScript(fakeFirebase);
+  await page.addInitScript(fakeFirebase, options);
   await page.route('**/*', route => {
     const req = route.request();
     const parsed = new URL(req.url());
+    if (req.url() === 'https://hiv-miniapp-api.onrender.com/telegram/access') {
+      assert.equal(req.method(), 'POST');
+      assert.equal(req.postData(), 'signed-test');
+      const profiles = (options.roles || ['employee:alice']).map(role =>
+        require('node:crypto').createHash('sha256').update(role).digest('hex'));
+      return route.fulfill({ status: options.status || 200,
+        headers: { 'Access-Control-Allow-Origin': 'https://app.test' },
+        json: options.pending ? {code:'1234567890ABCDEF12345678'} : {profiles} });
+    }
     if (parsed.href.startsWith(base + 'src/')) {
       const path = parsed.href.slice(base.length).split('?')[0];
       if (!fs.existsSync(path)) {
@@ -74,27 +106,41 @@ async function open(t, admin = false) {
   return page;
 }
 
-async function login(page, pin = '1234') {
-  await page.fill('#login-pwd', pin);
-  await page.click('.login-btn');
+async function login(page) {
+  await page.waitForSelector('#app-screen');
 }
 
-test('Неверный PIN не открывает кабинет', async t => {
-  const p = await open(t);
-  await login(p, 'wrong');
-  await p.getByText(/Неверный пин/).waitFor();
-  assert.equal(await p.isVisible('#app-screen'), false);
-  assert.equal(await p.isVisible('#manager-app-screen'), false);
+test('Вне Telegram и до подтверждения привязки нет чтения базы', async t => {
+  for (const [options, label] of [[{outside:true}, /Открыть бота/], [{pending:true}, /1234 5678/]]) {
+    const p = await open(t, false, options);
+    await p.getByText(label).waitFor();
+    assert.equal(await p.evaluate(() => window.readAttempts), 0);
+    assert.equal(await p.isVisible('#app-screen'), false);
+  }
 });
 
-test('Сотрудник: вход, восстановление сессии и выход', async t => {
+test('Выбор ограничен разрешёнными карточками', async t => {
+  const p = await open(t, false, { peer:true, roles:['employee:alice','manager:bob'] });
+  await p.waitForSelector('#access-actions button');
+  assert.equal(await p.locator('#access-actions button').count(), 2);
+  assert.equal(await p.getByText(/Ева Тест/).count(), 0);
+  await p.getByRole('button',{name:/Менеджер/}).click();
+  await p.waitForSelector('#manager-app-screen');
+  await p.reload();
+  await p.waitForSelector('#manager-app-screen');
+  await p.click('[onclick="doManagerLogout()"]');
+  await p.waitForSelector('#access-actions button');
+  await p.getByRole('button',{name:/Сотрудник/}).click();
+  await p.waitForSelector('#app-screen');
+});
+
+test('Вход заново проверяется при перезагрузке, выход закрывает Mini App', async t => {
   const p = await open(t);
   await login(p);
+  await p.reload();
   await p.locator('#greeting-name').filter({ hasText: 'Алиса' }).waitFor();
-  await p.reload();
   await p.click('[onclick="doLogout()"]');
-  await p.reload();
-  await p.waitForSelector('#login-pwd');
+  await p.waitForFunction(() => localStorage.getItem('test-closed') === 'yes');
 });
 
 test('Сотрудник: график, события и магазин', async t => {
@@ -124,8 +170,7 @@ test('Пожелания: отпуск заблокирован, выходно�
 });
 
 test('Менеджер: кабинет и рабочие вкладки', async t => {
-  const p = await open(t);
-  await login(p, '5678');
+  const p = await open(t, false, { roles: ['manager:bob'] });
   await p.locator('#mgr-greeting-name').filter({ hasText: 'Борис' }).waitFor();
   for (const tab of ['sched', 'tasks', 'compose', 'events']) {
     await p.click(`#mgr-tab-bar button[onclick^="switchMgrTab('${tab}'"]`);
@@ -189,4 +234,52 @@ test('События: из списка открывается карточка 
   await card.click();
   await p.waitForSelector('#ev-modal.open');
   assert.equal(await p.innerText('#ev-modal-title'), title);
+});
+
+for (const accept of [true, false]) {
+  test('Обмен в двух браузерных профилях: ' + (accept ? 'принятие' : 'отказ'), async t => {
+    const sender = await open(t, false, { peer: true });
+    const schedule = `button[onclick^="switchTab('sched'"]`;
+    await login(sender);
+    await sender.click(schedule);
+    await sender.click('#tab-sched .day-card.work');
+    await sender.click('.swap-emp-item');
+    await sender.click('#swap-send-btn');
+    const request = await sender.evaluate(() => window.testData.swapRequests.example);
+    assert.equal(request.fromEmployeeId, 'alice');
+    assert.equal(request.toEmployeeId, 'eva');
+    assert.equal(request.status, 'pending');
+
+    // Transfer only the pending document. Each browser has its own local storage.
+    const receiver = await open(t, false, { peer: true, request, roles: ['employee:eva'] });
+    await login(receiver);
+    await receiver.click(schedule);
+    await receiver.click(accept ? '.swap-req-btn.accept' : '.swap-req-btn.decline');
+    const data = await receiver.evaluate(() => window.testData);
+    assert.equal(data.swapRequests.example.status, accept ? 'accepted' : 'declined');
+    const cells = data.schedules[request.schedId].cells;
+    assert.equal(cells.alice.days[1], accept ? 'В' : 'У');
+    assert.equal(cells.eva.days[1], accept ? 'У' : 'В');
+  });
+}
+
+test('При отказе базы вход закрыт на обеих страницах', async t => {
+  for (const admin of [false, true]) {
+    const p = await open(t, admin, { denied: true });
+    await p.getByText(admin ? /Доступ к базе закрыт/ : /Не удалось подтвердить/).waitFor();
+    if (admin) assert.equal(await p.isVisible('#screen-login'), false);
+    else assert.equal(await p.isVisible('#app-screen'), false);
+  }
+});
+
+test('Старые локальные данные не обходят привязку и удаляются', async t => {
+  const p = await open(t, false, {pending:true});
+  await p.evaluate(() => {
+    localStorage.setItem('hiv_session_v1', JSON.stringify({id:'alice',pin:'1234'}));
+    localStorage.setItem('hiv_mgr_session', JSON.stringify({id:'bob'}));
+  });
+  await p.reload();
+  await p.getByText(/1234 5678/).waitFor();
+  assert.equal(await p.evaluate(() => localStorage.length), 0);
+  assert.equal(await p.evaluate(() => window.readAttempts), 0);
 });

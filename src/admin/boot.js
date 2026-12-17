@@ -13,21 +13,10 @@ async function boot() {
   const ok = await initFb();
   if (!ok) return;
   try {
-    // Load / create config
     const cfgDoc = await state.db.collection('config').doc('main').get();
-    if (cfgDoc.exists) {
-      state.appCfg = cfgDoc.data();
-      if (state.appCfg.norms) applyNorms(state.appCfg.norms);
-    } else {
-      state.appCfg = {
-        periodStart: 1, periodEnd: 15,
-        month: 'август', year: 2026,
-        managerPin: '0000',
-        claudeApiKey: '',
-        wishDeadline: ''
-      };
-      await state.db.collection('config').doc('main').set(state.appCfg);
-    }
+    if (!cfgDoc.exists) throw Error('Missing configuration');
+    state.appCfg = cfgDoc.data();
+    if (state.appCfg.norms) applyNorms(state.appCfg.norms);
     if (!state.appCfg.wishDeadline) state.appCfg.wishDeadline = '';
     buildPeriodKey();
     // Load employees
@@ -50,8 +39,9 @@ async function boot() {
     // Load managers
     loadManagers();
   } catch(e) {
-    console.error('Boot error:', e);
-    toast('Ошибка подключения к Firebase');
+    document.querySelector('#loading .loading-text').textContent = 'Доступ к базе закрыт или нет соединения';
+    document.querySelector('#loading .spinner').hidden = true;
+    return;
   }
   hide('loading');
   showScr('screen-login');

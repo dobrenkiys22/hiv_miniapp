@@ -2,7 +2,7 @@
   "name": "hiv-miniapp",
   "private": true,
   "scripts": {
-    "test": "node --experimental-vm-modules --test tests/*.test.cjs"
+    "test": "node --experimental-vm-modules --test tests/*.test.cjs server/*.test.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.66.0"

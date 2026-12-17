@@ -32,7 +32,7 @@ async function checkPin() {
   const entered = pin;
   pin = ''; refreshDots();
   // Manager
-  if (entered === String(state.appCfg.managerPin)) {
+  if (state.appCfg.managerPin && entered === String(state.appCfg.managerPin)) {
     state.isMgr = true; state.curUser = null;
     await loadMgr();
     return;

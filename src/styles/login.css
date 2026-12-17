@@ -73,3 +73,20 @@
   text-align: center;
   min-height: 1rem;
 }
+
+#access-actions {
+  width: min(100%, 340px);
+  display: grid;
+  gap: 0.6rem;
+  overflow-y: auto;
+  min-height: 0;
+}
+#access-actions a { display: block; text-decoration: none; text-align: center; }
+#pair-code:not(:empty) {
+  font: 600 1rem/1.6 monospace;
+  color: #fff;
+  text-align: center;
+  user-select: text;
+  -webkit-user-select: text;
+  margin-bottom: 1.2rem;
+}

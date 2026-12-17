@@ -5,7 +5,6 @@ import { renderEventsList, openEvModal, closeEvModal } from './modules/events/in
 import { showRsvpNoForm, submitRsvpComing, submitRsvpNotComing, clearRsvp } from './modules/events/rsvp.js';
 import { answerChoice, answerTF, clickMatchLeft, clickMatchRight, checkInput, toggleCompose, checkCompose, nextQuestion, setQuizCat } from './modules/game/index.js';
 import { showShop, showGame, buyItem } from './modules/shop/index.js';
-import { loadEmployeesFromFirebase, loadManagers } from './services/employees.js';
 import { renderBirthdays, updateClock, renderMiniEvents } from './modules/home/index.js';
 import { markTaskDone } from './modules/achievements/index.js';
 import { doManagerLogout } from './manager/session.js';
@@ -13,7 +12,7 @@ import { switchMgrTab, switchMgrSub } from './manager/navigation.js';
 import { _mgrComposePick2, _mgrComposePick } from './manager/team.js';
 import { assignTask } from './manager/tasks.js';
 import { addManagerEvent, renderMgrMiniEvents } from './manager/events.js';
-import { doLogout, togglePwd, doLogin } from './core/auth.js';
+import { doLogout } from './core/auth.js';
 import { applyWishShift, wSetShift, submitWishes } from './modules/wishes/index.js';
 import { openSwapSheet, closeSwapSheetBD, setSwapMode, selectSwapEmp, sendSwapRequest, sendGiveRequest, respondSwap, acceptGive } from './modules/swaps/index.js';
 import { toggleAnonCard, submitAnonFeedback } from './modules/feedback/index.js';
@@ -53,8 +52,6 @@ Object.assign(window, {
   addManagerEvent,
   _mgrComposePick,
   doLogout,
-  togglePwd,
-  doLogin,
   applyWishShift,
   wSetShift,
   submitWishes,
@@ -70,18 +67,6 @@ Object.assign(window, {
   submitAnonFeedback
 });
 
-loadEmployeesFromFirebase().then(restoreSession);
-
-loadManagers();
-
-loadEventsFromFirestore(() => {
-  renderEventsList();
-  renderMiniEvents();
-  renderMgrMiniEvents();
-});
-
-renderBirthdays();
-
 // ── INIT ──
 // Telegram WebApp
 if (window.Telegram && Telegram.WebApp) {
@@ -93,6 +78,16 @@ updateClock();
 
 setInterval(updateClock, 15000);
 
-renderEventsList();
 
 applyTwemoji(document.body);
+
+restoreSession(() => {
+  loadEventsFromFirestore(() => {
+    renderEventsList();
+    renderMiniEvents();
+    renderMgrMiniEvents();
+  });
+  renderBirthdays();
+  renderEventsList();
+  applyTwemoji(document.body);
+});

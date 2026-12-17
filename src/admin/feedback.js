@@ -58,9 +58,16 @@ async function sendAnonReply(docId, telegramId, btn) {
   try {
     // Отправляем сотруднику через бота
     if (telegramId) {
-      await tgSendMessage(telegramId,
+      const delivered = await tgSendMessage(telegramId,
         `📩 <b>Менеджер ответил на твоё анонимное сообщение:</b>\n\n${text}`
       );
+      if (!delivered) {
+        btn.textContent = 'Доставка временно отключена';
+        return;
+      }
+    } else {
+      btn.textContent = 'Нет получателя';
+      return;
     }
 
     // Помечаем как отвеченное в Firestore

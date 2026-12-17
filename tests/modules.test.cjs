@@ -26,3 +26,13 @@ test('Модули обеих страниц связаны без циклов 
     if (file.endsWith('.js')) assert.ok(seen.has(path.join('src', file)), file);
   }
 });
+
+test('Клиент не содержит токенов бота, прямых вызовов Bot API и встроенных PIN', () => {
+  const files = ['index.html', 'admin.html', ...fs.readdirSync('src', { recursive: true })
+    .filter(name => name.endsWith('.js')).map(name => path.join('src', name))];
+  for (const file of files) {
+    const source = fs.readFileSync(file, 'utf8');
+    // Keep source and matched credentials out of CI logs.
+    assert.ok(!/\d{6,}:[\w-]{30,}|api\.telegram\.org|initDataUnsafe|\b(?:password|pin|managerPin)\s*:\s*['"]\d+['"]/i.test(source), file);
+  }
+});

@@ -1,18 +1,14 @@
+import { exitProfile } from '../core/session.js';
 import { EMPLOYEES } from '../services/employees.js';
 import { state } from '../core/state.js';
 import { DAYS_RU, MONTHS_RU_GEN } from '../utils/months.js';
-import { saveMgrSession, clearMgrSession } from '../core/session.js';
 import { loadMgrSchedule } from './schedule.js';
 import { renderMgrTasksTab } from './tasks.js';
 import { renderMgrEventsTab, renderMgrMiniEvents } from './events.js';
-import { saveMgrTelegramId } from '../services/telegram.js';
 export { loginManager, doManagerLogout };
 
 function loginManager(mgr) {
   state.currentManager = mgr;
-  saveMgrSession(mgr);
-  // Автоматически сохраняем Telegram ID при входе
-  saveMgrTelegramId(mgr.id);
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('app-screen').style.display = 'none';
   document.getElementById('manager-app-screen').style.display = '';
@@ -36,8 +32,5 @@ function loginManager(mgr) {
 }
 
 function doManagerLogout() {
-  state.currentManager = null;
-  clearMgrSession();
-  document.getElementById('manager-app-screen').style.display = 'none';
-  document.getElementById('login-screen').style.display = '';
+  exitProfile();
 }

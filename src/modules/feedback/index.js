@@ -17,13 +17,10 @@ async function submitAnonFeedback() {
   btn.textContent = 'Отправка…';
 
   try {
-    const tgUser = window.Telegram?.WebApp?.initDataUnsafe?.user;
-    const telegramId = tgUser?.id || null;
-
-    // Сохраняем в Firestore (telegramId хранится, но менеджер не видит кто)
+    // До серверной привязки не сохраняем неподтверждённый Telegram ID.
     await db.collection('anonymousFeedback').add({
       text,
-      telegramId,
+      telegramId: null,
       submittedAt: new Date().toISOString(),
       replied: false,
       replyText: null
