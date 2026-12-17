@@ -241,3 +241,50 @@ test('Event answers are bound to a verified profile. Only the owner report inclu
   state.calendar.events[id].past=true;
   assert.equal((await reply('coming')).error,'conflict');
 });
+
+import {googleSheets,layout} from './sheets.mjs';
+import {generateKeyPairSync} from 'node:crypto';
+test('Sheets writes raw strings at the end of the right sheet without editing existing ranges',async()=>{
+  const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+  const replies=[];
+  const sheets=googleSheets({private_key:privateKey,client_email:'test@example.org'},async (url,options)=>{
+    if(url.endsWith('/token'))return Response.json({access_token:'fake',expires_in:3600});
+    replies.push(JSON.parse(options.body));
+    return Response.json({});
+  });
+  const event={sortKey:'2026-12-21'};
+  const data={sheets:[{properties:{sheetId:12},merges:[{startRowIndex:0,endRowIndex:1,startColumnIndex:2,endColumnIndex:4}],
+    data:[{rowData:[{values:[{},{},{formattedValue:'21.12 Тренинг'}]},{values:[{},{},{formattedValue:'Тест Иван'},{formattedValue:'Трубная'}]}]}]}]};
+  const target=layout(data,event,'12','Иван Тест');
+  assert.equal(target.matches,1);
+  assert.throws(()=>layout(data,event,'3'));
+  assert.throws(()=>layout(data,{sortKey:'2026-12-15'},'12'));
+  await sheets.append({...target,file:'fixture'},'Иван Тест');
+  assert.deepEqual(replies,[{requests:[{appendCells:{sheetId:12,rows:[{values:[{},{},{userEnteredValue:{stringValue:'Иван Тест'}},{userEnteredValue:{stringValue:'Трубная'}}]}],fields:'userEnteredValue'}}]}]);
+});
+test('Live bookings require explicit permission and confirmation, no duplicate after ambiguous network loss',async()=>{
+  const {state}=fixture();
+  const id='tg-'+'a'.repeat(24);
+  const event={id,sortKey:'2099-12-21',sheetUrl:'https://docs.google.com/spreadsheets/d/example_sheet_12345/edit'};
+  state.calendar={events:{[id]:event}};
+  state.roster[0].name='Иван Тест';
+  const store={read:async()=>structuredClone(state),save:async s=>{
+    if(s.version!==state.version)return false;
+    Object.assign(state,structuredClone(s),{version:s.version+1});return true;
+  }};
+  let writes=0,matches=0;
+  const sheets={inspect:async()=>({matches}),append:async()=>{writes++;throw Error('timeout');}};
+  const service=accessService(store,key,Date.now,sheets);
+  const {session}=await service.access(1,pins[0]);
+  const cmd={action:'book',id,name:'Иван Тест',sheetUrl:event.sheetUrl};
+  assert.ok((await service.action(session,cmd)).error);
+  state.roster[0].liveSheets=true;
+  assert.ok((await service.action(session,{...cmd,name:'Некто Другой'})).error);
+  assert.equal(writes,0);
+  await Promise.all([service.action(session,cmd),service.action(session,cmd)]);
+  assert.equal(writes,1);
+  assert.equal((await service.action(session,cmd)).pilot.events[0].myResponse,'pending');
+  matches=1;
+  assert.equal((await service.action(session,cmd)).pilot.events[0].myResponse,'booked');
+  assert.equal(writes,1);
+});

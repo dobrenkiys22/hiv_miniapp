@@ -1,9 +1,10 @@
+import {book} from './booking.mjs';
 import {createHash, createHmac, randomBytes, timingSafeEqual} from 'node:crypto';
 import {validPin,matchesPin} from './pin.mjs';
 import {view, mutate} from './pilot-data.mjs';
 
 const deny = {error:'denied'};
-export function accessService(store, secret, clock=Date.now) {
+export function accessService(store, secret, clock=Date.now,sheets) {
   if (typeof secret !== 'string'||secret.length<32) throw Error('Missing signing key');
   const mac = text=>createHmac('sha256',secret).update(text).digest('hex');
   function session(key,link,now) {
@@ -59,6 +60,7 @@ export function accessService(store, secret, clock=Date.now) {
   async function action(ticket,cmd) {
     const identity=verify(ticket,clock());
     if(!identity)return deny;
+    if(cmd?.action==='book')return book(store,sheets,identity,cmd,clock,grant);
     for(let i=0;i<5;i++){
       const s=await store.read(), link=s.links[identity.key];
       if(!active(s,link)||link.nonce!==identity.nonce)return deny;

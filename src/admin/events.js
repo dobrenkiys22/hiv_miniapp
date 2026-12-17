@@ -52,7 +52,7 @@ function renderAdminEvents() {
         ${orgs ? `<div style="font-size:0.7rem;color:var(--t-soft);">${orgs}</div>` : ''}
         ${ev.sheetUrl ? `<div style="font-size:0.7rem;color:#27ae60;">📊 Google Таблица</div>` : ''}
         ${calendar.events[ev.id] ? `<button class="btn-xs" onclick="editSheet('${ev.id}')">Таблица</button>
-        ${ev.sheetUrl? `<button class="btn-xs" onclick="checkAttendance('${ev.id}')">Сверить запись</button>`:''}
+        ${ev.sheetUrl? `<button class="btn-xs" onclick="sheetCheck('${ev.id}')">Проверить доступ</button><button class="btn-xs" onclick="checkAttendance('${ev.id}')">Сверить запись</button>`:''}
         ${ev.sheetUrl? `<button class="btn-xs" onclick="showResponses('${ev.id}')">Ответы HiV</button><div id="responses-${ev.id}"></div>`:''}
         <div id="attendance-${ev.id}"></div>` : ''}
       </div>
@@ -195,8 +195,8 @@ export async function showResponses(id){
   catch {box.textContent='Проверь код владельца и подключение';return;}
   if(!box.isConnected||!document.querySelector('#tab-events.active'))return;
   box.style.cssText='font-size:13px;line-height:1.55;overflow-wrap:anywhere;margin-top:8px';
-  box.textContent='Тестовые карточки HiV · Ответы не подтверждают место в таблице сети.';
-  for(const [status,label] of [['coming','Записались в HiV'],['declined','Не смогут'],['waiting','Не ответили']]){
+  box.textContent='Ответы HiV · Статус в таблице подтверждается после записи.';
+  for(const [status,label] of [['booked','Подтверждены в таблице'],['pending','Требуют проверки'],['coming','Тестовые ответы HiV'],['declined','Не смогут'],['waiting','Не ответили']]){
     const group=answers.filter(row=>row.status===status);
     const heading=document.createElement('h4');
     heading.textContent=label+' · '+group.length;
@@ -209,4 +209,13 @@ export async function showResponses(id){
   }
   const first=box.firstChild;
   setTimeout(()=>{if(box.firstChild===first)box.replaceChildren();},60000);
+}
+
+export async function sheetCheck(id){
+  const box=document.getElementById('attendance-'+id);
+  box.textContent='Проверяем доступ без записи…';
+  try{
+    const {column}=await changeCalendar({action:'sheetCheck',id});
+    box.textContent='Google разрешает редактирование. Колонки '+(column+1)+' и '+(column+2)+'. Данные не изменены.';
+  }catch{box.textContent='Доступ или разметка листа не подтверждены. Проверь ссылку и код календаря.';}
 }

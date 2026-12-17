@@ -8,7 +8,9 @@ export function showSignup(action, event) {
   action.prepend(panel);
   const title=document.createElement('strong');
   const help=document.createElement('p');
-  help.textContent='Тест HiV · Место у организатора не бронируется. Для реальной записи заполни таблицу ниже.';
+  const person=state.currentEmployee;
+  const name=person.fullName||person.name;
+  help.textContent=event.liveBooking?'После подтверждения имя и «Трубная» появятся в общей таблице сети. Причина отказа в таблицу не попадёт.':'Тест HiV · Место у организатора не бронируется. Для реальной записи заполни таблицу ниже.';
   const controls=document.createElement('div');
   const error=document.createElement('div');
   error.setAttribute('role','alert');
@@ -26,18 +28,30 @@ export function showSignup(action, event) {
     for(const field of controls.children)field.disabled=true;
     error.textContent='Сохраняем…';
     try {
-      event=await db.respond(event.id,status,reason);
+      event=status==='book'?await db.book(event,name):await db.respond(event.id,status,reason);
       render();
-    } catch {
+    } catch (e) {
       for(const field of controls.children)field.disabled=false;
-      error.textContent='Ответ не сохранён. Проверь связь и открой событие заново.';
+      error.textContent=e.message==='ambiguous'?'Похожая запись уже есть. Сверь имя в таблице.':
+        status==='book'?'Нет подтверждения. Проверь таблицу перед повторной записью.':'Проверь связь и открой событие заново.';
     }
   }
   function render(){
     controls.replaceChildren();
     error.textContent='';
     if(!event?.accepting){title.textContent='Запись закрыта';return;}
-    if(event.myResponse){
+    if(event.myResponse==='booked'){
+      title.textContent='Запись в таблице подтверждена';
+      help.textContent='Для отмены свяжись с организатором.';
+      return;
+    }
+    if(event.myResponse==='pending'){
+      title.textContent='Запись пока не подтверждена';
+      help.textContent='Сверь таблицу. Повторная проверка не добавит новую строку.';
+      button('Проверить запись',()=>save('book'),true);
+      return;
+    }
+    if(event.myResponse&&!(event.liveBooking&&event.myResponse==='coming')){
       title.textContent=event.myResponse==='coming'?'Запись в тестовом HiV сохранена':'Ты отметил, что не сможешь прийти';
       button('Снять ответ в HiV',()=>save('clear'));
       return;
@@ -45,9 +59,9 @@ export function showSignup(action, event) {
     title.textContent='Сможешь прийти?';
     button('Записаться',()=>{
       controls.replaceChildren();
-      const person=state.currentEmployee;
-      title.textContent=(person.fullName||person.name)+' · Трубная · '+event.date;
-      button('Подтвердить в HiV',()=>save('coming'),true);
+      title.textContent=name+' · Трубная · '+event.date;
+      if(event.liveBooking)button('Записаться в общую таблицу',()=>save('book'),true);
+      else button('Подтвердить в HiV',()=>save('coming'),true);
       button('Назад',render);
     },true);
     button('Не смогу',()=>{

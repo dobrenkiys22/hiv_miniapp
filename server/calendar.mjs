@@ -39,7 +39,7 @@ export function parseEvents(text,stamp){
 function equal(a,b){
   return typeof a==='string'&&typeof b==='string'&&b.length>=24&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
 }
-export function calendarService(store,config,clock=Date.now){
+export function calendarService(store,config,clock=Date.now,sheets){
   const valid=code=>[0,1].some(n=>equal(code,createHmac('sha256',config.key).update(String(Math.floor(clock()/900000)-n)).digest('hex').slice(0,32)));
   async function update(change){
     for(let i=0;i<5;i++){
@@ -96,11 +96,17 @@ export function calendarService(store,config,clock=Date.now){
       if(action==='read')return update(()=>false);
       if(/^tg-[a-f0-9]{24}$/.test(id)){
         if(action==='sheet'&&(sheetUrl===''||sheetLink(sheetUrl))){
-          return update(c=>{
+          return update((c,s)=>{
             if(!c.events[id])return false;
+            if(Object.values(s.responses?.[id]||{}).some(r=>['pending','booked'].includes(r.status)))throw Error('Existing bookings');
             c.events[id].sheetUrl=sheetLink(sheetUrl)||'';
             return true;
           });
+        }
+        if(action==='sheetCheck'){
+          const c=await update(()=>false);
+          const target=await sheets.inspect(c.events[id]);
+          return {column:target.col};
         }
         if(action==='attendance'){
           const c=await update(()=>false);

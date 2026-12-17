@@ -26,7 +26,7 @@ export function startPilot({pilot, session}) {
         document.body.textContent = 'Сеанс завершён. Открой приложение заново через Telegram.';
         throw Error('Expired');
       }
-      if (!data.pilot) throw Error('Conflict');
+      if (!data.pilot) throw Error(data.error||'conflict');
       pilot = data.pilot;
       document.dispatchEvent(new Event('hiv-calendar'));
       for (const update of listeners) update();
@@ -79,6 +79,10 @@ export function startPilot({pilot, session}) {
     };
   }
   usePilot({get birthdays(){return pilot.birthdays;},collection,isPilot:true,
+    async book(event,name){
+      await send({action:'book',id:event.id,sheetUrl:event.sheetUrl,name});
+      return pilot.events.find(e=>e.id===event.id);
+    },
     async respond(id,status,reason){
       await send({action:'eventResponse',id,status,reason});
       return pilot.events.find(e=>e.id===id);

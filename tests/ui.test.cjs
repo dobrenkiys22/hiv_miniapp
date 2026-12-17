@@ -450,3 +450,35 @@ test('Ответы HiV открываются отдельно и скрываю
   await p.click('[data-tab="admin"]');
   assert.equal(await box.textContent(),'');
 });
+
+test('Разрешённая запись требует отдельного подтверждения и проверяет результат',async t=>{
+  const p=await open(t,false,{pending:true});
+  const {view}=await import('../server/pilot-data.mjs');
+  const id='tg-'+'a'.repeat(24);
+  const events={[id]:{id,title:'Курс',sortKey:'2099-12-21',date:'21 декабря',type:'training',sheetUrl:'https://docs.google.com/spreadsheets/d/example_sheet_12345/edit'}};
+  const pilot=view({roster:[{id:'demo',active:true,name:'Иван Тест',liveSheets:true}],demo:{},calendar:{events}},'demo',Date.now());
+  const profiles=[require('node:crypto').createHash('sha256').update('employee:demo').digest('hex')];
+  const headers={'Access-Control-Allow-Origin':'https://app.test'};
+  await p.route('**/telegram/bind',route=>route.fulfill({headers,json:{pilot,profiles,session:'fixture'}}));
+  const sent=[];
+  await p.route('**/pilot/action',route=>{
+    const {command}=route.request().postDataJSON();
+    if(command.action==='book'){
+      sent.push(command);
+      pilot.events[0].myResponse=sent.length===1?'pending':'booked';
+    }
+    return route.fulfill({headers,json:{pilot}});
+  });
+  await p.getByLabel('PIN',{exact:true}).fill('81746293');
+  await p.click('#access-actions button');
+  await login(p);
+  await p.click('#mini-events-container .mini-event-row');
+  const panel=p.locator('.signup');
+  await panel.getByText('Записаться',{exact:true}).click();
+  assert.equal(sent.length,0);
+  await panel.getByText('Записаться в общую таблицу').click();
+  await panel.getByText('Проверить запись').click();
+  await panel.getByText('Запись в таблице подтверждена').waitFor();
+  assert.equal(sent[0].name,'Иван Тест');
+  assert.equal(sent[0].sheetUrl,events[id].sheetUrl);
+});

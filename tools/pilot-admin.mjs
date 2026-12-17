@@ -40,7 +40,9 @@ export async function changes(doc,input) {
     if(pin && old[i] && await matchesPin(pin,old[i]))throw Error('Reused');
     if(pin||!active) for(const [key,link] of Object.entries(links)) if(link.id===id)delete links[key];
     const {salt,hash}=pin?await makePin(pin):old[i];
-    roster.push({id,name,active,salt,hash});
+    const liveSheets=input.has('live'+i);
+    if(liveSheets&&(!active||!/^\p{L}[\p{L}-]+ +\p{L}[\p{L} -]+$/u.test(name)))throw Error('Real name required');
+    roster.push({id,name,active,salt,hash,liveSheets});
   }
   if(roster[0].name.toLowerCase()===roster[1].name.toLowerCase())throw Error('Duplicate');
   for(const i of [0,1]) {
@@ -60,7 +62,7 @@ function page(doc) {
   input,button{padding:12px;border:0;border-radius:10px;font:inherit;margin:6px 6px 8px 0;max-width:90%}
   label{display:block}button{background:#74e3be;font-weight:bold;cursor:pointer}</style>
   <b>HiV · Только на этом Mac</b><h1>Тестовые сотрудники</h1>
-  Используй вымышленные имена и разные PIN из 8 цифр. Рабочий график не изменится.
+  Для теста оставь запись в сеть выключенной. Используй разные PIN из 8 цифр. Рабочий график не изменится.
   Первый вход закрепит карточку за Telegram. Новый PIN сбросит привязку.
   <form method="post" autocomplete="off"><input type="hidden" name="version" value="${doc.updateTime}">
   ${[0,1].map(i=>{
@@ -68,7 +70,9 @@ function page(doc) {
     return `<section><b>Телефон ${i+1} · ${links.some(l=>l.id===a?.id)?'Telegram привязан':'нет привязки'}</b>
     <label>Имя <input required maxlength="32" name="name${i}" value="${a?.name||['Первый Тест','Второй Тест'][i]}"></label>
     <label>PIN <input type="password" autocomplete="new-password" pattern="[0-9]{8}" inputmode="numeric" maxlength="8" name="pin${i}" ${a?'placeholder="Пусто — без изменений"':'required'}></label>
-    <label><input type="checkbox" name="active${i}" ${a?.active===false?'':'checked'}>Вход разрешён</label></section>`;
+    <label><input type="checkbox" name="active${i}" ${a?.active===false?'':'checked'}>Вход разрешён</label>
+    <label><input type="checkbox" name="live${i}" ${a?.liveSheets?'checked':''}>Разрешить реальную запись в таблицы сети</label>
+    Только для настоящего имени и фамилии. После подтверждения имя и «Трубная» увидят участники общей таблицы.</section>`;
   }).join('')}
   Изменение разрешения на вход очистит тестовый график и пожелания. Отключение также сбросит привязку.<br>
   <button>Сохранить обе карточки</button></form>`;
