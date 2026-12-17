@@ -7,14 +7,7 @@ import { renderStatus, renderExceptions } from './wishes.js';
 import { renderAdmin } from './settings-view.js';
 export { addEmp, removeEmp, startRenameEmp, changePin, editVac, changeSub, editNote, moveEmp };
 
-export async function unlockCalendar(){
-  try{
-    await changeCalendar();
-    renderAdmin();
-    await loadAdminEvents();
-    toast('Календарь открыт');
-  }catch(e){toast(e.message);}
-}
+export const unlockCalendar=()=>loadAdminEvents();
 export async function editBirthday(id){
   const employee=state.employees.find(e=>e.id===id);
   if(!employee)return;

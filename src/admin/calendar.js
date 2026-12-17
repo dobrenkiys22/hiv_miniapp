@@ -1,4 +1,10 @@
 let code='';
+export const hasCalendarCode=()=>Boolean(code);
+export function lockCalendar(){
+  code='';
+  calendar={events:{},birthdays:{}};
+  document.getElementById('events-admin-list')?.replaceChildren();
+}
 export let calendar={birthdays:{},events:{}};
 export async function changeCalendar(change={action:'read'}){
   if(!code)code=prompt('На рабочем столе Mac открой «ХиВ — календарь», затем вставь временный код (⌘V).')?.trim();
@@ -8,7 +14,7 @@ export async function changeCalendar(change={action:'read'}){
     body:JSON.stringify({...change,code}),signal:AbortSignal.timeout(90000)
   });
   if(!response.ok){
-    if(response.status===403)code='';
+    if(response.status===403)lockCalendar();
     throw Error('Проверь код календаря и соединение');
   }
   const data=await response.json();

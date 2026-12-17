@@ -1,9 +1,11 @@
+import { lockCalendar } from './calendar.js';
 export { showScr, hide, toast, goLogin };
 
 /* ──────────────────────────────────────
    SCREEN HELPERS
    ────────────────────────────────────── */
 function showScr(id) {
+  if(id==='screen-login')lockCalendar();
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
 }

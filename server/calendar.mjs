@@ -68,8 +68,29 @@ export function calendarService(store,config,clock=Date.now){
         return fresh.length>0;
       });
     },
-    async admin({code,action,id,date,name,past,sheetUrl,key,employee}){
+    async admin({code,action,id,date,name,past,sheetUrl,key,employee,event}){
       if(!valid(code))return null;
+      if(action==='create'){
+        const {title,sortKey,type,desc='',label='',date='',sheetUrl='',organizers=[]}=event||{};
+        const text=(v,max)=>typeof v==='string'&&v.length<=max&&!/[<>]/.test(v);
+        if(!text(title,180)||!title.trim()||!text(desc,1600)||!text(label,60)||!text(date,100)||
+          !['sport','training','fun','corp'].includes(type)||!/^20\d\d-\d\d-\d\d$/.test(sortKey)||
+          iso(...sortKey.split('-').map(Number))!==sortKey||!Array.isArray(organizers)||organizers.length>1||
+          (sheetUrl!==''&&!sheetLink(sheetUrl)))return null;
+        const safe=[];
+        for(const org of organizers){
+          if(!text(org?.name,80)||typeof org.handle!=='string'||!/^\w{0,32}$/.test(org.handle))return null;
+          safe.push({name:org.name,handle:org.handle});
+        }
+        const id='tg-'+createHash('sha256').update(sortKey+'|'+title.trim().toLowerCase().replace(/\s+/g,' ')).digest('hex').slice(0,24);
+        return update(c=>{
+          if(c.events[id])return false;
+          c.events[id]={id,title:title.trim(),sortKey,endKey:sortKey,type,desc,label,date:date||sortKey,
+            day:sortKey.slice(-2),mon:months[Number(sortKey.slice(5,7))-1],past:false,organizers:safe,
+            sheetUrl:sheetLink(sheetUrl)||''};
+          return true;
+        });
+      }
       if(action==='read')return update(()=>false);
       if(/^tg-[a-f0-9]{24}$/.test(id)){
         if(action==='sheet'&&(sheetUrl===''||sheetLink(sheetUrl))){

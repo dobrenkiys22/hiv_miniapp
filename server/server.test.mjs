@@ -193,3 +193,20 @@ test('Sheet announcement matches only one upcoming event per date and preserves 
   assert.deepEqual(registrations(csv,events[1]).map(e=>[e.name,e.declined]),[['Б',false],['В',true]]);
   assert.throws(()=>registrations(csv,{sortKey:'2026-12-22'}));
 });
+
+test('Manual events share the private bot calendar and require valid dates',async()=>{
+  let state={};
+  const key=randomBytes(32).toString('hex');
+  const service=calendarService({read:async()=>structuredClone(state),save:async s=>{state=s;return true;}},{key},()=>0);
+  const code=createHmac('sha256',key).update('0').digest('hex').slice(0,32);
+  const event={title:'Курс',type:'training',sortKey:'2027-02-28'};
+  const create=(patch={})=>service.admin({code,action:'create',event:{...event,...patch}});
+  assert.equal(await create({sortKey:'2027-02-29'}),null);
+  assert.equal(await create({title:'<img>'}),null);
+  assert.equal(await create({sheetUrl:'javascript:abc'}),null);
+  await create();await create();
+  const events=Object.values(state.calendar.events);
+  assert.equal(events.length,1);
+  assert.equal(events[0].day,'28');
+  assert.equal(events[0].mon,'фев');
+});

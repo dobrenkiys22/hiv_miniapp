@@ -268,16 +268,16 @@
         <div class="admin-body" style="max-width:720px;">
           <div class="adm-section">
             <h3>Управление событиями</h3>
-            <p style="font-size:0.8rem;color:var(--t-soft);margin:0 0 1rem;">Бот автоматически добавляет события когда ты пересылаешь ему сообщение. Здесь можно редактировать вручную.</p>
-
+            <button class="btn-xs prim" onclick="unlockCalendar()">Открыть календарь Telegram</button>
+            <p id="calendar-status" role="status" style="font-size:0.82rem;color:var(--t-soft)"></p>
+            <div id="events-admin-list"></div>
+            <details><summary style="cursor:pointer;margin:1rem 0">Добавить событие вручную</summary>
             <!-- Add form -->
             <div style="background:var(--card-bg);border:1px solid var(--border);border-radius:12px;padding:1rem;margin-bottom:1.2rem;">
               <div style="font-size:0.75rem;font-weight:700;color:var(--t-soft);text-transform:uppercase;letter-spacing:.06em;margin-bottom:0.75rem;">Добавить событие</div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;margin-bottom:0.6rem;">
                 <input id="ev-title" placeholder="Название" style="background:rgba(0,0,0,0.06);border:1px solid var(--border);border-radius:8px;padding:0.5rem 0.7rem;font-size:0.82rem;color:var(--t-main);outline:none;width:100%;box-sizing:border-box;">
-                <input id="ev-date-text" placeholder="Дата (напр. 15 сент., 18:00)" style="background:rgba(0,0,0,0.06);border:1px solid var(--border);border-radius:8px;padding:0.5rem 0.7rem;font-size:0.82rem;color:var(--t-main);outline:none;width:100%;box-sizing:border-box;">
-                <input id="ev-day" placeholder="День (15)" style="background:rgba(0,0,0,0.06);border:1px solid var(--border);border-radius:8px;padding:0.5rem 0.7rem;font-size:0.82rem;color:var(--t-main);outline:none;width:100%;box-sizing:border-box;">
-                <input id="ev-mon" placeholder="Месяц (сен)" style="background:rgba(0,0,0,0.06);border:1px solid var(--border);border-radius:8px;padding:0.5rem 0.7rem;font-size:0.82rem;color:var(--t-main);outline:none;width:100%;box-sizing:border-box;">
+                <input id="ev-date-text" placeholder="Подпись даты и времени (необязательно)" style="background:rgba(0,0,0,0.06);border:1px solid var(--border);border-radius:8px;padding:0.5rem 0.7rem;font-size:0.82rem;color:var(--t-main);outline:none;width:100%;box-sizing:border-box;">
                 <select id="ev-type" style="background:rgba(0,0,0,0.06);border:1px solid var(--border);border-radius:8px;padding:0.5rem 0.7rem;font-size:0.82rem;color:var(--t-main);outline:none;width:100%;box-sizing:border-box;">
                   <option value="sport">⚽️ Активность</option>
                   <option value="training">📚 Тренинг</option>
@@ -290,13 +290,11 @@
               <input id="ev-organizer-name" placeholder="Организатор (имя)" style="background:rgba(0,0,0,0.06);border:1px solid var(--border);border-radius:8px;padding:0.5rem 0.7rem;font-size:0.82rem;color:var(--t-main);outline:none;width:100%;box-sizing:border-box;margin-bottom:0.6rem;">
               <input id="ev-organizer-handle" placeholder="Telegram @handle (без @)" style="background:rgba(0,0,0,0.06);border:1px solid var(--border);border-radius:8px;padding:0.5rem 0.7rem;font-size:0.82rem;color:var(--t-main);outline:none;width:100%;box-sizing:border-box;margin-bottom:0.6rem;">
               <input id="ev-sheet-url" placeholder="Ссылка на Google Таблицу (необяз.)" style="background:rgba(0,0,0,0.06);border:1px solid var(--border);border-radius:8px;padding:0.5rem 0.7rem;font-size:0.82rem;color:var(--t-main);outline:none;width:100%;box-sizing:border-box;margin-bottom:0.8rem;">
-              <input id="ev-sort-key" placeholder="Ключ сортировки (напр. 2026-09-15)" style="background:rgba(0,0,0,0.06);border:1px solid var(--border);border-radius:8px;padding:0.5rem 0.7rem;font-size:0.82rem;color:var(--t-main);outline:none;width:100%;box-sizing:border-box;margin-bottom:0.8rem;">
+              <label for="ev-sort-key">Дата мероприятия</label><input id="ev-sort-key" type="date" required aria-label="Дата мероприятия" style="background:rgba(0,0,0,0.06);border:1px solid var(--border);border-radius:8px;padding:0.5rem 0.7rem;font-size:0.82rem;color:var(--t-main);outline:none;width:100%;box-sizing:border-box;margin-bottom:0.8rem;">
               <button onclick="addEvent()" style="background:#F54029;border:none;border-radius:8px;color:#fff;font-size:0.82rem;font-weight:700;padding:0.55rem 1.2rem;cursor:pointer;">+ Добавить</button>
             </div>
 
-            <!-- List -->
-            <button onclick="unlockCalendar()">Открыть календарь Telegram</button>
-              <div id="events-admin-list"></div>
+            </details>
           </div>
         </div>
       </div>
