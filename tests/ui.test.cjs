@@ -390,3 +390,63 @@ test('Админка открывает календарь приложения 
   await p.click('[data-tab="events"]');
   await box.getByText('Новое название').waitFor();
 });
+
+test('Запись и обязательная причина отказа в тестовом календаре',async t=>{
+  const p=await open(t,false,{pending:true});
+  const {view}=await import('../server/pilot-data.mjs');
+  const id='tg-'+'a'.repeat(24);
+  const events={[id]:{id,title:'Курс',sortKey:'2099-12-21',date:'21 декабря',type:'training',sheetUrl:'https://docs.google.com/spreadsheets/d/example_sheet_12345/edit'}};
+  const pilot=view({roster:[{id:'demo',active:true,name:'Тест'}],demo:{},calendar:{events}},'demo',Date.now());
+  const profiles=[require('node:crypto').createHash('sha256').update('employee:demo').digest('hex')];
+  const headers={'Access-Control-Allow-Origin':'https://app.test'};
+  await p.route('**/telegram/bind',route=>route.fulfill({headers,json:{pilot,profiles,session:'fixture'}}));
+  const sent=[];
+  await p.route('**/pilot/action',route=>{
+    const {command}=route.request().postDataJSON();
+    if(command.action==='eventResponse'){
+      sent.push(command);
+      pilot.events[0].myResponse=command.status==='clear'?null:command.status;
+    }
+    return route.fulfill({headers,json:{pilot}});
+  });
+  await p.getByLabel('PIN',{exact:true}).fill('81746293');
+  await p.click('#access-actions button');
+  await login(p);
+  await p.click('#mini-events-container .mini-event-row');
+  const panel=p.locator('.signup');
+  await panel.getByText('Записаться',{exact:true}).click();
+  await panel.getByText('Подтвердить в HiV').click();
+  await panel.getByText('Снять ответ в HiV').click();
+  await panel.getByText('Не смогу').click();
+  await panel.getByText('Отправить отказ').click();
+  assert.equal(sent.length,2);
+  await panel.getByLabel('Причина отказа').fill('Личное');
+  await panel.getByText('Отправить отказ').click();
+  await panel.getByText(/Ты отметил/).waitFor();
+  assert.deepEqual(sent.map(e=>e.status),['coming','clear','declined']);
+  assert.equal(sent[2].reason,'Личное');
+  assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(localStorage)),/Личное/);
+});
+
+test('Ответы HiV открываются отдельно и скрываются при уходе из событий',async t=>{
+  const p=await open(t,true);
+  await p.waitForSelector('#screen-login');
+  await p.keyboard.type('3210');
+  await p.click('.np-btn.ok');
+  const id='tg-'+'a'.repeat(24);
+  const event={id,title:'Курс',sortKey:'2099-12-21',date:'21 декабря',sheetUrl:'https://docs.google.com/spreadsheets/d/example_sheet_12345/edit'};
+  p.on('dialog',d=>d.accept('owner'));
+  await p.route('**/calendar',route=>{
+    const {action}=route.request().postDataJSON();
+    return route.fulfill({headers:{'Access-Control-Allow-Origin':'https://app.test'},json:action==='responses'?
+      {answers:[{name:'Один',status:'declined',reason:'<b>Личное</b>'},{name:'Два',status:'waiting'}]}:
+      {birthdays:{},events:{[id]:event}}});
+  });
+  await p.click('[data-tab="events"]');
+  await p.getByText('Ответы HiV',{exact:true}).click();
+  const box=p.locator('#responses-'+id);
+  await box.getByText('Не ответили · 1').waitFor();
+  assert.match(await box.innerText(),/<b>Личное<\/b>/);
+  await p.click('[data-tab="admin"]');
+  assert.equal(await box.textContent(),'');
+});

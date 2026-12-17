@@ -1,3 +1,4 @@
+import {ownerReport} from './responses.mjs';
 import {announcement,linkRegistration,sheetLink,readSheet} from './registration.mjs';
 import {createHash,createHmac,timingSafeEqual} from 'node:crypto';
 
@@ -44,7 +45,7 @@ export function calendarService(store,config,clock=Date.now){
     for(let i=0;i<5;i++){
       const s=await store.read();
       const c=s.calendar??={birthdays:{},events:{}};
-      if(!change(c))return c;
+      if(!change(c,s))return c;
       if(Buffer.byteLength(JSON.stringify(c))>91000)throw Error('Calendar full');
       if(await store.save(s))return c;
     }
@@ -70,6 +71,7 @@ export function calendarService(store,config,clock=Date.now){
     },
     async admin({code,action,id,date,name,past,sheetUrl,key,employee,event}){
       if(!valid(code))return null;
+      if(action==='responses')return ownerReport(await store.read(),id);
       if(action==='create'){
         const {title,sortKey,type,desc='',label='',date='',sheetUrl='',organizers=[]}=event||{};
         const text=(v,max)=>typeof v==='string'&&v.length<=max&&!/[<>]/.test(v);
@@ -124,9 +126,9 @@ export function calendarService(store,config,clock=Date.now){
         });
       }
       if(/^tg-[a-f0-9]{24}$/.test(id)&&['delete','past'].includes(action)){
-        return update(c=>{
+        return update((c,s)=>{
           if(!c.events[id])return false;
-          if(action==='delete')delete c.events[id];
+          if(action==='delete'){delete c.events[id];if(s.responses)delete s.responses[id];}
           else c.events[id].past=!!past;
           return true;
         });

@@ -18,6 +18,7 @@ export async function changeCalendar(change={action:'read'}){
     throw Error('Проверь код календаря и соединение');
   }
   const data=await response.json();
+  if(change.action==='responses')return data.answers;
   if(change.action==='attendance')return data.entries;
   calendar=data;
 }

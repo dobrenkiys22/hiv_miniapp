@@ -86,3 +86,12 @@
 .eb-m { background: rgba(245,166,35,0.18); color: #f5c842; }
 .ev-ttl { font-size: 0.83rem; font-weight: 700; color: #fff; line-height: 1.2; }
 .ev-meta { font-size: 0.65rem; color: rgba(255,255,255,0.38); margin-top: 3px; }
+
+.signup { padding: 1rem; border-radius: 16px; background: rgba(255,255,255,.06); margin-bottom: 1rem; }
+.signup p { color: #c9c8d6; font-size: .8rem; line-height: 1.45; }
+.signup > div { display: flex; flex-wrap: wrap; gap: .45rem; }
+.signup button, .signup textarea { padding: .8rem; border-radius: 12px; color: white; font: inherit; background: #373748; border: 0; }
+.signup button { flex: 1; cursor: pointer; font-weight: 600; }
+.signup button.primary { background: #19664c; }
+.signup textarea { flex-basis: 100%; min-width: 0; min-height: 76px; }
+.signup [role=alert] { color: #ffb398; font-size: .82rem; }

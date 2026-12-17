@@ -7,6 +7,7 @@ export { switchTab };
    TABS
    ────────────────────────────────────── */
 function switchTab(tab) {
+  document.querySelectorAll('[id^="responses-"]').forEach(el=>el.replaceChildren());
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tab-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.tab === tab);

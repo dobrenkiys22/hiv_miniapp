@@ -48,7 +48,7 @@ export async function changes(doc,input) {
     if(pin&&await matchesPin(pin,roster[1-i]))throw Error('Duplicate');
   }
   const fields={roster:encode(roster),links:encode(links)};
-  if(old.some((a,i)=>a.active!==roster[i].active))fields.demo=encode({calendar:decode(doc,'demo').calendar});
+  if(old.some((a,i)=>a.active!==roster[i].active))fields.demo=encode({calendar:decode(doc,'demo').calendar,responses:decode(doc,'demo').responses});
   return {fields,updateTime:doc.updateTime};
 }
 

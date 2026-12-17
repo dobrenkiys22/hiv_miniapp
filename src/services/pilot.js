@@ -78,7 +78,12 @@ export function startPilot({pilot, session}) {
       }
     };
   }
-  usePilot({get birthdays(){return pilot.birthdays;},collection,isPilot:true,async reply(id,action) {
+  usePilot({get birthdays(){return pilot.birthdays;},collection,isPilot:true,
+    async respond(id,status,reason){
+      await send({action:'eventResponse',id,status,reason});
+      return pilot.events.find(e=>e.id===id);
+    },
+    async reply(id,action) {
     try { await send({id,action}); }
     catch { if (session) alert('Проверь соединение и актуальность заявки.'); }
   }});

@@ -1,3 +1,4 @@
+import { showSignup } from './signup.js';
 import { EVENTS } from './data.js';
 import { loadMyRsvpAndRender } from './rsvp.js';
 import { applyTwemoji } from '../../utils/emoji.js';
@@ -137,6 +138,7 @@ function openEvModal(i) {
   </a>`;
 
   action.innerHTML = `<div style="display:flex;flex-direction:column;gap:0">${btns}</div>`;
+  showSignup(action,ev);
   document.getElementById('ev-modal').classList.add('open');
 
   // Загружаем RSVP статус если нужно

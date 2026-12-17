@@ -1,3 +1,4 @@
+import {eventView,respond} from './responses.mjs';
 import { randomUUID } from 'node:crypto';
 export function demoPeriod(now) {
   const d = new Date(now + 3*3600000);
@@ -27,7 +28,7 @@ function cells(s, cfg) {
 export function view(s,self,now) {
   const config=demoPeriod(now);
   if (s.demo.key!==config.key) s.demo={key:config.key};
-  return {self,config,birthdays:Object.values(s.calendar?.birthdays||{}),events:Object.values(s.calendar?.events||{}),employees:rows(s),cells:cells(s,config),
+  return {self,config,birthdays:Object.values(s.calendar?.birthdays||{}),events:eventView(s,self,now),employees:rows(s),cells:cells(s,config),
     requests:(s.demo.requests||[]).filter(r=>r.toEmployeeId===self),
     wish:s.demo.wishes?.[self]||null};
 }
@@ -47,6 +48,7 @@ export function mutate(s,self,cmd,now) {
   const current=view(s,self,now);
   const {config,employees,cells}=current;
   if (cmd.period!==config.key) return false;
+  if (cmd.action==='eventResponse') return respond(s,self,cmd,now);
   if (cmd.action==='wish') {
     const w=cmd.wish;
     if (!validWish(w,config)) return false;

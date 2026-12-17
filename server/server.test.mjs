@@ -210,3 +210,34 @@ test('Manual events share the private bot calendar and require valid dates',asyn
   assert.equal(events[0].day,'28');
   assert.equal(events[0].mon,'фев');
 });
+
+test('Event answers are bound to a verified profile. Only the owner report includes reasons',async()=>{
+  const {state,service}=fixture();
+  const id='tg-'+'f'.repeat(24);
+  state.calendar={events:{[id]:{id,sortKey:'2099-12-01',sheetUrl:'https://example.org'}},birthdays:{}};
+  const a=await service.access(1,pins[0]),b=await service.access(2,pins[1]);
+  const reply=(status,reason)=>service.action(a.session,{action:'eventResponse',id,status,reason,
+    period:a.pilot.config.key,employee:'demo1'});
+  assert.equal((await reply('declined','  ')).error,'conflict');
+  const message='Семейные обстоятельства';
+  const res=await reply('declined',message);
+  assert.equal(res.pilot.events[0].myResponse,'declined');
+  assert.ok(!JSON.stringify(res).includes(message));
+  const other=await service.action(b.session,{action:'read'});
+  assert.equal(other.pilot.events[0].myResponse,null);
+  assert.ok(!JSON.stringify(other).includes(message));
+  const secret=randomBytes(32).toString('hex');
+  const admin=calendarService({read:async()=>state},{key:secret},()=>0);
+  const code=createHmac('sha256',secret).update('0').digest('hex').slice(0,32);
+  assert.equal(await admin.admin({action:'responses',id}),null);
+  assert.ok(!JSON.stringify(await admin.admin({action:'read',code})).includes(message));
+  const report=async()=> (await admin.admin({action:'responses',id,code})).answers;
+  assert.equal((await report())[0].reason,message);
+  assert.equal((await report())[1].status,'waiting');
+  await reply('clear');
+  assert.equal((await report())[0].reason,'');
+  await Promise.all([reply('coming'),reply('coming')]);
+  assert.equal((await report()).filter(x=>x.status==='coming').length,1);
+  state.calendar.events[id].past=true;
+  assert.equal((await reply('coming')).error,'conflict');
+});
