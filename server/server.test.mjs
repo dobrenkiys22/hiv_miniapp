@@ -63,3 +63,15 @@ test('Only a signed launch with an explicit grant receives a profile', async t =
   assert.equal((await post(raw + '&role=manager')).status, 401);
   assert.deepEqual(await (await post(raw)).json(), {profiles});
 });
+
+test('Pilot profiles apply only to the confirmed Telegram identity',async () => {
+  const { resolveAccess } = await import('./access.mjs');
+  const { createHash } = await import('node:crypto');
+  const { pilotConfig } = await import('./access.mjs');
+  assert.equal(pilotConfig('bad'),null);
+  assert.equal(pilotConfig('{}'),null);
+  assert.equal(pilotConfig(JSON.stringify({identity:'a'.repeat(64),profiles:['b'.repeat(64)]})).profiles.length,1);
+  const testAccount = {identity: createHash('sha256').update('hiv:pilot:v1:42').digest('hex'), profiles:['test']};
+  assert.deepEqual(resolveAccess(42,key,{},testAccount), {profiles:['test']});
+  assert.equal(resolveAccess(43,key,{},testAccount).profiles, undefined);
+});
