@@ -42,3 +42,24 @@ test('No key, invalid signature and valid signature return distinct status witho
   assert.deepEqual(await (await verify(raw)).json(),{ok:true});
   assert.equal((await fetch(url+'/sendMessage')).status,404);
 });
+
+test('Only a signed launch with an explicit grant receives a profile', async t => {
+  const { createHash } = await import('node:crypto');
+  const digest = s => createHash('sha256').update(s).digest('hex');
+  const grants = {};
+  const server = createApp(() => key, grants);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const post = (body, origin = 'https://dobrenkiys22.github.io') =>
+    fetch('http://127.0.0.1:' + server.address().port + '/telegram/access',
+      { method:'POST', headers:{origin}, body });
+  assert.equal((await post(raw, 'https://example.org')).status, 403);
+  const pending = await (await post(raw)).json();
+  assert.match(pending.code, /^[A-F0-9]{24}$/);
+  assert.equal(pending.profiles, undefined);
+  const profiles = [digest('employee:alice')];
+  grants[digest(pending.code)] = profiles;
+  assert.equal((await post(pending.code)).status, 401);
+  assert.equal((await post(raw + '&role=manager')).status, 401);
+  assert.deepEqual(await (await post(raw)).json(), {profiles});
+});
