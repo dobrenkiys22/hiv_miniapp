@@ -11,6 +11,7 @@ export function showSignup(action, event) {
   const person=state.currentEmployee;
   const name=person.fullName||person.name;
   help.textContent=event.liveBooking?'После подтверждения имя и «Трубная» появятся в общей таблице сети. Причина отказа в таблицу не попадёт.':'Тест HiV · Место у организатора не бронируется. Для реальной записи заполни таблицу ниже.';
+  if(event.manualSheet)help.textContent='В этой таблице есть строка итогов. Для записи открой лист ниже и следуй инструкции организатора.';
   const controls=document.createElement('div');
   const error=document.createElement('div');
   error.setAttribute('role','alert');
@@ -32,7 +33,7 @@ export function showSignup(action, event) {
       render();
     } catch (e) {
       for(const field of controls.children)field.disabled=false;
-      error.textContent=e.message==='ambiguous'?'Похожая запись уже есть. Сверь имя в таблице.':
+      error.textContent=e.message==='manual'?'Открой таблицу ниже для записи.':e.message==='ambiguous'?'Похожая запись уже есть. Сверь имя в таблице.':
         status==='book'?'Нет подтверждения. Проверь таблицу перед повторной записью.':'Проверь связь и открой событие заново.';
     }
   }
@@ -57,7 +58,7 @@ export function showSignup(action, event) {
       return;
     }
     title.textContent='Сможешь прийти?';
-    button('Записаться',()=>{
+    if(!event.manualSheet)button('Записаться',()=>{
       controls.replaceChildren();
       title.textContent=name+' · Трубная · '+event.date;
       if(event.liveBooking)button('Записаться в общую таблицу',()=>save('book'),true);

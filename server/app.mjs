@@ -23,9 +23,10 @@ export function createApp(getVerifiedToken, service, calendar) {
           if ((size+=chunk.length)>131072) return reply(413);
           chunks.push(chunk);
         }
-        await calendar.receive(JSON.parse(Buffer.concat(chunks).toString()));
+        const outcome=await calendar.receive(JSON.parse(Buffer.concat(chunks).toString()));
+        if(outcome)console.info('Calendar import',outcome);
         return reply(200,true);
-      } catch {return reply(503);}
+      } catch {console.warn('Calendar import unavailable');return reply(503);}
     }
     if (!['/calendar','/telegram/verify','/telegram/access','/telegram/bind','/pilot/action'].includes(req.url)) return reply(404);
     if (req.headers.origin !== 'https://dobrenkiys22.github.io') return reply(403);

@@ -318,3 +318,30 @@ test('A reviewed namesake never exempts a different person, changed row, or exac
   assert.equal(rows[1].values[0].formattedValue,'Петров С');
   assert.equal(inspect().matches,1);
 });
+
+test('Slash dates in WELCOME announcement resolve to December tab and respect a totals row',async()=>{
+  const text='Даты встреч: \n\n20/12 в 12:00\n23/12 в 12:00\n25/12 в 12:00\nhttps://docs.google.com/spreadsheets/d/example_sheet_12345/edit?usp=sharing';
+  const date=Date.UTC(2026,11,18);
+  const notice=announcement({text,date:date/1000});
+  assert.deepEqual([...notice.keys],['2026-12-20','2026-12-23','2026-12-25']);
+  const cols=[2,4,6];
+  const row=values=>({values:values.map(formattedValue=>({formattedValue}))});
+  const sheet={properties:{sheetId:2,title:'Декабрь 26'},merges:cols.map(i=>({startRowIndex:2,endRowIndex:3,startColumnIndex:i,endColumnIndex:i+2})),
+    data:[{rowData:[{},{},row(['','','20.12\n12.00','','23.12','','25.12']),row(['','','ФИО','Точка','ФИО','Точка','ФИО','Точка']),
+      {values:Array.from({length:8},()=>({userEnteredValue:{formulaValue:'=COUNT()'}}))}]}]};
+  const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+  const api=googleSheets({private_key:privateKey,client_email:'test@example.org'},async url=>url.endsWith('/token')?
+    Response.json({access_token:'test',expires_in:3600}):Response.json({sheets:[{...sheet,properties:{sheetId:0,title:'Декабрь 24'}},sheet]}));
+  const result=await api.resolve(notice);
+  assert.ok(result.sheetUrl.endsWith('?gid=2#gid=2'));
+  assert.equal(result.manual,true);
+  const events=Object.fromEntries([...notice.keys].map(sortKey=>[sortKey,{sortKey}]));
+  const state={calendar:{events}};
+  const service=calendarService({read:async()=>state,save:async()=>true},{owner:'42'},()=>date,api);
+  const update={message:{from:{id:42},chat:{id:42,type:'private'},date:date/1000,text}};
+  assert.equal(await service.receive(update),'linked');
+  assert.equal(await service.receive(update),'unchanged_or_no_unique_event');
+  assert.ok(Object.values(events).every(e=>e.sheetUrl===result.sheetUrl&&e.manualSheet));
+  const csv=',,,,\n,,,,\n,,20.12,,23.12,,25.12,,Не могу  ни в один из дней\n,,ФИО,Точка,ФИО,Точка,ФИО,Точка\n,,,,Сотрудник,Трубная,,,Другой,труба';
+  assert.deepEqual(registrations(csv,events['2026-12-23']).map(r=>[r.row,r.declined]),[[5,false],[5,true]]);
+});

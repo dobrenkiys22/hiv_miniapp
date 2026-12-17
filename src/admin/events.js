@@ -215,7 +215,7 @@ export async function sheetCheck(id){
   const box=document.getElementById('attendance-'+id);
   box.textContent='Проверяем доступ без записи…';
   try{
-    const {column}=await changeCalendar({action:'sheetCheck',id});
-    box.textContent='Google разрешает редактирование. Колонки '+(column+1)+' и '+(column+2)+'. Данные не изменены.';
+    const {column,manual}=await changeCalendar({action:'sheetCheck',id});
+    box.textContent=manual?'Есть строка итогов. Запись через таблицу организатора.':'Google разрешает редактирование. Колонки '+(column+1)+' и '+(column+2)+'. Данные не изменены.';
   }catch{box.textContent='Доступ или разметка листа не подтверждены. Проверь ссылку и код календаря.';}
 }

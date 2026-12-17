@@ -26,6 +26,7 @@ export async function book(store,sheets,identity,cmd,clock,grant){
   let target;
   try {target=await sheets.inspect(event,account.name);}
   catch{return {error:'unavailable'};}
+  if(target.manual&&!target.matches)return {error:'manual'};
   const reviewed=initial.calendar.otherPeople?.[person]?.[event.id];
   const resolved=target.conflicts?.length===1&&target.conflicts[0].hash===reviewed;
   if(target.matches>1||(!target.matches&&target.ambiguous&&!resolved))return {error:'ambiguous'};

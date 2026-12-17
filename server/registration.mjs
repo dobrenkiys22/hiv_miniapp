@@ -18,10 +18,11 @@ export function announcement(m){
   const time=new Date(m.date*1000+10800000);
   const keys=new Set();
   for(const line of text.split('\n')){
-    const match=line.match(/^[^\p{L}\d]*(\d{1,2})\.(\d{1,2})(?:\.(20\d\d))?(?=\s|$|[-–—,])/u);
+    const match=line.match(/^[^\p{L}\d]*(?:даты? встреч[:\s]+)?(\d{1,2})[./](\d{1,2})(?:[./](20\d\d))?(?=\s|$|[-–—,])/iu);
     if(!match)continue;
     const [,d,mo,y]=match;
     const year=+y||time.getUTCFullYear()+(+mo===1&&time.getUTCMonth()===11?1:+mo===12&&time.getUTCMonth()===0?-1:0);
+    if(+mo<1||+mo>12||+d<1||+d>new Date(Date.UTC(year,+mo,0)).getUTCDate())continue;
     keys.add(year+'-'+mo.padStart(2,'0')+'-'+d.padStart(2,'0'));
   }
   return {sheetUrl:sheets.length===1?sheets[0]:null,keys};
@@ -36,6 +37,7 @@ export function linkRegistration(events,notice,now){
     const e=choices[0];
     if(e.past||(e.endKey||key)<today||e.sheetUrl)continue;
     e.sheetUrl=notice.sheetUrl;
+    if(notice.manual)e.manualSheet=true;
     changed=true;
   }
   return changed;
@@ -59,24 +61,35 @@ function csvRows(text){
   return rows;
 }
 
-export function registrations(text,event){
-  const [headers,...rows]=csvRows(text);
-  const [year,month,day]=event.sortKey.split('-');
-  const columns=[];
-  headers.forEach((value,i)=>{
-    const date=value.match(/^(\d\d?)\.(\d\d?)(?:\.(20\d\d))?(?=\s|$)/);
-    if(date&&+date[1]===+day&&+date[2]===+month&&(!date[3]||date[3]===year))columns.push(i);
+export function dateHeader(rows,sortKey){
+  const [year,month,day]=sortKey.split('-');
+  const matches=[];
+  rows.slice(0,8).forEach((headers,index)=>{
+    const labels=rows[index+1]||[];
+    headers.forEach((value,i)=>{
+      const date=value?.trim().match(/^(\d\d?)[./](\d\d?)(?:[./](20\d\d))?(?=\s|$)/);
+      if(!date||+date[1]!==+day||+date[2]!==+month||(date[3]&&date[3]!==year))return;
+      const labelled=/^(фио|имя)$/i.test(labels[i]?.trim())&&/^(точка|ресторан)$/i.test(labels[i+1]?.trim());
+      if(index===0||labelled)matches.push({index,col:i,start:index+(labelled?2:1)});
+    });
   });
-  if(columns.length!==1)throw Error('Unknown date columns');
-  const no=headers.findIndex(x=>/не могу ни в один/i.test(x));
+  if(matches.length!==1)throw Error('Unknown date columns');
+  return matches[0];
+}
+
+export function registrations(text,event){
+  const grid=csvRows(text);
+  const {index,col,start}=dateHeader(grid,event.sortKey);
+  const no=grid[index].findIndex(x=>/не могу\s+ни в один/i.test(x));
+  const rows=grid.slice(start);
   const entries=[];
-  for(const i of [columns[0],no]){
+  for(const i of [col,no]){
     if(i<0)continue;
     rows.forEach((r,n)=>{
       const name=r[i],branch=r[i+1]?.trim().toLowerCase();
       if(!name||!['трубная','труба'].includes(branch))return;
-      const key=createHash('sha256').update(JSON.stringify([event.sheetUrl,i,n,name,branch])).digest('hex').slice(0,24);
-      entries.push({name:name.slice(0,120),key,row:n+2,declined:i===no});
+      const key=createHash('sha256').update(JSON.stringify([event.sheetUrl,i,n+start-1,name,branch])).digest('hex').slice(0,24);
+      entries.push({name:name.slice(0,120),key,row:n+start+1,declined:i===no});
     });
   }
   return entries;

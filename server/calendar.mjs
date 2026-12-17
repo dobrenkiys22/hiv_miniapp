@@ -58,11 +58,20 @@ export function calendarService(store,config,clock=Date.now,sheets){
       if(!m?.from?.id||m.chat?.type!=='private'||m.chat.id!==m.from.id||String(m.from.id)!==config.owner)return;
       const notice=announcement(m);
       if(notice){
-        await update(c=>linkRegistration(c.events,notice,clock()));
-        return;
+        if(!notice.sheetUrl)return 'multiple_links';
+        if(!notice.keys.size)return 'no_dates';
+        const resolved=sheets?.resolve?await sheets.resolve(notice):notice;
+        if(!resolved)return 'sheet_not_identified';
+        let outcome;
+        await update(c=>{
+          const changed=linkRegistration(c.events,resolved,clock());
+          outcome=changed?'linked':'unchanged_or_no_unique_event';
+          return changed;
+        });
+        return outcome;
       }
       const events=parseEvents(m.text||m.caption,m.date);
-      if(!events.length)return;
+      if(!events.length)return 'unrecognized';
       await update(c=>{
         const fresh=events.filter(e=>!Object.hasOwn(c.events,e.id));
         for(const e of fresh)c.events[e.id]=e;
@@ -100,13 +109,14 @@ export function calendarService(store,config,clock=Date.now,sheets){
             if(!c.events[id])return false;
             if(Object.values(s.responses?.[id]||{}).some(r=>['pending','booked'].includes(r.status)))throw Error('Existing bookings');
             c.events[id].sheetUrl=sheetLink(sheetUrl)||'';
+            delete c.events[id].manualSheet;
             return true;
           });
         }
         if(action==='sheetCheck'){
           const c=await update(()=>false);
           const target=await sheets.inspect(c.events[id]);
-          return {column:target.col};
+          return {column:target.col,manual:target.manual};
         }
         if(action==='attendance'){
           const c=await update(()=>false);
