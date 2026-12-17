@@ -1,0 +1,39 @@
+/* ── ACHIEVEMENTS TAB ── */
+.ach-hero-card {
+  background: #1e1e32; border: 1px solid rgba(255,255,255,0.07);
+  border-radius: 16px; padding: 1.1rem;
+  display: flex; align-items: center; gap: 1rem;
+}
+.ring-wrap { position: relative; flex-shrink: 0; }
+.ring-wrap svg { display: block; }
+.ring-center {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+}
+.ring-pct { font-size: 1.3rem; font-weight: 900; color: #fff; line-height: 1; }
+.ring-sub { font-size: 0.52rem; text-transform: uppercase; color: rgba(255,255,255,0.35); letter-spacing: 0.07em; margin-top: 2px; }
+.ach-hero-right { flex: 1; }
+.ach-hero-name { font-size: 0.9rem; font-weight: 800; color: #fff; }
+.ach-hero-role { font-size: 0.68rem; color: rgba(255,255,255,0.4); margin-top: 2px; }
+.ach-hero-count { font-size: 0.72rem; color: #F54029; font-weight: 700; margin-top: 8px; }
+.ach-hero-until { font-size: 0.65rem; color: rgba(255,255,255,0.35); margin-top: 2px; }
+
+.ach-row {
+  display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.7rem 1rem;
+  border-bottom: 1px solid rgba(255,255,255,0.05); cursor: pointer;
+}
+.ach-row:last-child { border-bottom: none; }
+.ach-circle-sm {
+  width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+  border: 2px solid rgba(255,255,255,0.15);
+  display: flex; align-items: center; justify-content: center; margin-top: 1px;
+  transition: all 0.2s;
+}
+.ach-row.done .ach-circle-sm { background: #F54029; border-color: #F54029; }
+.ach-row.done .ach-circle-sm::after { content:'✓'; color:#fff; font-size:0.6rem; font-weight:900; }
+.ach-txt { flex: 1; }
+.ach-name-sm { font-size: 0.8rem; font-weight: 600; color: #fff; }
+.ach-row.done .ach-name-sm { color: rgba(255,255,255,0.38); text-decoration: line-through; }
+.ach-desc-sm { font-size: 0.62rem; color: rgba(255,255,255,0.35); margin-top: 2px; line-height: 1.3; }
+.ach-row.done .ach-desc-sm { display: none; }
+.ach-when { font-size: 0.6rem; color: #F54029; margin-top: 2px; white-space: nowrap; }

@@ -1,0 +1,16 @@
+export const state = {
+  hinkaliBalance: 47,
+  shopVisible: false,
+  currentEmployee: null,
+  currentManager: null,
+  MANAGERS: [],
+  EVENTS_CACHE: [],
+  _scheduleUnsubscribe: null,
+  _swapSchedId: null,
+  _swapSchedCells: null,
+  _swapSchedManagerData: {},
+  _swapSchedMeta: null,
+  _selectedCompositionDay: null,
+  _swapUnsubscribe: null,
+  _empDocUnsubscribe: null,
+};

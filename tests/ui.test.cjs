@@ -49,16 +49,28 @@ async function open(t, admin = false) {
   t.after(async () => { await page.close(); assert.deepEqual(errors, []); });
   page.setDefaultTimeout(4000);
   const file = admin ? 'admin.html' : 'index.html';
-  const url = 'https://app.test/' + file;
+  const base = 'https://app.test/hiv_miniapp/';
+  const url = base + file;
   await page.addInitScript(fakeFirebase);
   await page.route('**/*', route => {
     const req = route.request();
+    const parsed = new URL(req.url());
+    if (parsed.href.startsWith(base + 'src/')) {
+      const path = parsed.href.slice(base.length).split('?')[0];
+      if (!fs.existsSync(path)) {
+        errors.push('Missing: ' + path);
+        return route.abort();
+      }
+      return route.fulfill({ path, contentType: path.endsWith('.css') ? 'text/css' : 'application/javascript' });
+    }
     if (req.url() === url && req.isNavigationRequest())
       return route.fulfill({ contentType: 'text/html', body: fs.readFileSync(file, 'utf8') });
+    if (parsed.origin === 'https://app.test') errors.push('Wrong asset path: ' + parsed.pathname);
     if (['fetch', 'xhr'].includes(req.resourceType())) errors.push('Unexpected request: ' + req.resourceType());
     return route.fulfill({ contentType: req.resourceType() === 'stylesheet' ? 'text/css' : 'application/javascript', body: '' });
   });
   await page.goto(url);
+  assert.ok(await page.evaluate(() => Array.from(document.querySelectorAll('link[href*="src/"]')).every(el => el.sheet?.cssRules.length)));
   return page;
 }
 
@@ -130,4 +142,51 @@ test('Администратор: экранная клавиатура и уп�
     await p.waitForSelector('#tab-' + tab);
   }
   assert.match(await p.innerText('#tab-schedule'), /Алиса/);
+});
+
+test('Игра: правильный ответ начисляет баллы, следующий вопрос реагирует на нажатие', async t => {
+  const p = await open(t);
+  await login(p);
+  await p.click(`button[onclick^="switchTab('game'"]`);
+  const balance = p.locator('.hinkali-count');
+  const before = Number(await balance.innerText());
+  await p.getByRole('button', { name: 'Чабер', exact: true }).click();
+  assert.ok(Number(await balance.innerText()) > before);
+  await p.click('.quiz-next-btn');
+  await p.click('.tf-false');
+  await p.waitForSelector('.quiz-next-btn');
+});
+
+test('Смена: открытие рабочего дня и переход к передаче без отправки', async t => {
+  const p = await open(t);
+  await login(p);
+  await p.click(`button[onclick^="switchTab('sched'"]`);
+  await p.click('#tab-sched .day-card.work');
+  await p.waitForSelector('#swap-sheet-backdrop.open');
+  await p.click('#swap-tab-give');
+  await p.waitForSelector('#swap-tab-give.active');
+});
+
+test('Администратор: дополнительные вкладки и открытие редактора смены', async t => {
+  const p = await open(t, true);
+  await p.waitForSelector('#screen-login');
+  await p.keyboard.type('3210');
+  await p.click('.np-btn.ok');
+  for (const tab of ['exceptions', 'history', 'events', 'feedback', 'admin', 'schedule']) {
+    await p.click('[data-tab="' + tab + '"]');
+    await p.waitForSelector('#tab-' + tab);
+  }
+  await p.click('#tab-schedule [data-empid="alice"][data-day="1"]');
+  await p.waitForSelector('#cell-popup');
+});
+
+test('События: из списка открывается карточка выбранного мероприятия', async t => {
+  const p = await open(t);
+  await login(p);
+  await p.click(`button[onclick^="switchTab('events'"]`);
+  const card = p.locator('#events-list .ev-card').first();
+  const title = await card.locator('.ev-ttl').innerText();
+  await card.click();
+  await p.waitForSelector('#ev-modal.open');
+  assert.equal(await p.innerText('#ev-modal-title'), title);
 });

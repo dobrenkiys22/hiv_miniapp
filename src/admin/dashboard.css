@@ -1,0 +1,54 @@
+/* ───────────────────────────────────────────
+   MANAGER SCREEN
+   ─────────────────────────────────────────── */
+#screen-manager {
+  flex-direction: column;
+  background: var(--canvas);
+  overflow: hidden;
+}
+/* Header */
+.mgr-head {
+  height: 52px; flex-shrink: 0;
+  background: var(--panel);
+  border-bottom: 1px solid var(--b-soft);
+  display: flex; align-items: center;
+  padding: 0 1rem; gap: 0.75rem;
+  z-index: 30;
+}
+.mgr-brand {
+  font-family: var(--fd);
+  font-size: 1.15rem; font-weight: 400;
+  color: var(--gold);
+  white-space: nowrap;
+}
+.mgr-period-lbl {
+  font-size: 0.68rem;
+  color: var(--t-ghost);
+  white-space: nowrap;
+}
+.mgr-sep { flex: 1; }
+.tab-btns { display: flex; gap: 2px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; flex-shrink: 1; min-width: 0; }
+.tab-btns::-webkit-scrollbar { display: none; }
+.tab-btn {
+  padding: 0.35rem 0.8rem;
+  border-radius: var(--r-sm);
+  font-size: 0.76rem; font-weight: 500;
+  color: var(--t-ghost);
+  background: none;
+  transition: all 0.14s;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tab-btn:hover { color: var(--t-soft); background: rgba(26,18,10,0.05); }
+.tab-btn.active { color: var(--gold); background: var(--gold-dim); }
+/* Body layout */
+.mgr-body {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+.mgr-main { flex: 1; min-width: 0; position: relative; }
+/* Tab panels */
+.tab-panel { display: none; position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+.tab-panel.active { display: block; }

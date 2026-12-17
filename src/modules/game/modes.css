@@ -1,0 +1,31 @@
+/* ── Quiz types ── */
+.tf-buttons { display:flex; gap:0.7rem; margin-top:0.3rem; }
+.tf-btn { flex:1; padding:0.85rem 0.5rem; border-radius:14px; font-size:0.9rem; font-weight:700; cursor:pointer; border:2px solid; transition:all 0.15s; }
+.tf-true { background:rgba(78,203,141,0.06); color:rgba(78,203,141,0.8); border-color:rgba(78,203,141,0.2); }
+.tf-false { background:rgba(239,68,68,0.06); color:rgba(239,68,68,0.8); border-color:rgba(239,68,68,0.2); }
+.tf-btn:hover:not([disabled]) { opacity:0.8; }
+.tf-btn.tf-correct { background:rgba(78,203,141,0.18); border-color:#4ecb8d; color:#4ecb8d; }
+.tf-btn.tf-wrong { background:rgba(239,68,68,0.15); border-color:#ef4444; color:#f87171; }
+.match-grid { display:flex; gap:0.5rem; margin-top:0.3rem; }
+.match-col { flex:1; display:flex; flex-direction:column; gap:0.4rem; }
+.match-item { padding:0.55rem 0.6rem; border-radius:11px; font-size:0.77rem; font-weight:600; border:1.5px solid rgba(255,255,255,0.1); cursor:pointer; transition:all 0.15s; text-align:center; color:rgba(255,255,255,0.75); background:rgba(255,255,255,0.04); }
+.match-left.sel { border-color:#F54029!important; color:#F54029!important; background:rgba(245,64,41,0.09)!important; }
+.match-item.paired { border-color:#4ecb8d!important; color:#4ecb8d!important; background:rgba(78,203,141,0.1)!important; cursor:default; }
+.match-item.error { border-color:#ef4444!important; color:#f87171!important; background:rgba(239,68,68,0.1)!important; }
+.match-success { margin-top:0.6rem; padding:0.45rem 0.8rem; border-radius:10px; font-size:0.8rem; font-weight:700; color:#4ecb8d; background:rgba(78,203,141,0.1); border:1px solid rgba(78,203,141,0.2); text-align:center; }
+.quiz-input-row { display:flex; gap:0.4rem; margin-top:0.3rem; }
+.quiz-input-field { flex:1; padding:0.65rem 0.8rem; border-radius:12px; font-size:0.85rem; background:rgba(255,255,255,0.06); border:1.5px solid rgba(255,255,255,0.12); color:#fff; outline:none; font-family:inherit; }
+.quiz-input-field:focus { border-color:rgba(245,64,41,0.6); }
+.quiz-check-btn { padding:0.65rem 1rem; border-radius:12px; font-size:0.9rem; font-weight:700; background:rgba(245,64,41,0.1); color:#F54029; border:1.5px solid rgba(245,64,41,0.3); cursor:pointer; }
+.quiz-check-btn:hover:not([disabled]) { background:rgba(245,64,41,0.18); }
+
+/* compose */
+.compose-grid { display:flex; flex-wrap:wrap; gap:0.4rem; margin-top:0.5rem; }
+.compose-chip { padding:0.4rem 0.65rem; border-radius:20px; font-size:0.77rem; font-weight:600; cursor:pointer; border:1.5px solid rgba(255,255,255,0.12); color:rgba(255,255,255,0.55); background:rgba(255,255,255,0.04); transition:all 0.15s; user-select:none; }
+.compose-chip.sel { border-color:rgba(245,64,41,0.55); color:#F54029; background:rgba(245,64,41,0.09); }
+.compose-chip.correct { border-color:#4ecb8d!important; color:#4ecb8d!important; background:rgba(78,203,141,0.1)!important; cursor:default; }
+.compose-chip.wrong { border-color:#ef4444!important; color:#f87171!important; background:rgba(239,68,68,0.1)!important; cursor:default; text-decoration:line-through; }
+.compose-chip.missed { border-color:rgba(245,64,41,0.45)!important; color:rgba(245,64,41,0.7)!important; background:rgba(245,64,41,0.06)!important; cursor:default; }
+.compose-submit { margin-top:0.6rem; width:100%; padding:0.6rem; border-radius:12px; font-size:0.85rem; font-weight:700; background:rgba(245,64,41,0.1); color:#F54029; border:1.5px solid rgba(245,64,41,0.3); cursor:pointer; transition:all 0.15s; }
+.compose-submit:disabled { opacity:0.3; cursor:default; }
+.compose-submit:not(:disabled):hover { background:rgba(245,64,41,0.18); }

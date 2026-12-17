@@ -1,0 +1,125 @@
+/* ── SCHEDULE TAB ── */
+.sched-subtabs {
+  display: flex; gap: 0; margin: 0.8rem 1rem 0;
+  background: rgba(255,255,255,0.05); border-radius: 10px; padding: 3px;
+}
+.sst {
+  flex: 1; padding: 0.38rem 0; border-radius: 8px; border: none; cursor: pointer;
+  font-size: 0.73rem; font-weight: 600; color: rgba(255,255,255,0.4);
+  background: transparent; transition: all 0.2s;
+}
+.sst.active { background: #1e1e32; color: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.4); }
+
+/* My shifts calendar grid */
+.my-shifts-scroll { padding: 0 1rem 0.5rem; }
+.sched-dow-row {
+  display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px;
+  padding: 0.5rem 1rem 0.2rem;
+}
+.sched-dow-row span {
+  text-align: center; font-size: 0.48rem; font-weight: 700;
+  color: rgba(255,255,255,0.28); text-transform: uppercase; letter-spacing: 0.06em;
+}
+.sched-dow-row span.wknd { color: rgba(245,64,41,0.45); }
+.my-shifts-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; padding: 0.2rem 0 0.4rem; }
+.day-card-empty { border-radius: 8px; }
+.day-card {
+  border-radius: 8px; padding: 0.28rem 0.1rem 0.3rem;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  border: 1.5px solid rgba(255,255,255,0.1);
+}
+.day-card.today { border-color: rgba(245,64,41,0.5); box-shadow: 0 0 0 1px rgba(245,64,41,0.2); }
+.dc-dow { font-size: 0.42rem; text-transform: uppercase; letter-spacing: 0.05em; color: rgba(255,255,255,0.35); }
+.dc-num { font-size: 0.82rem; font-weight: 800; color: #fff; line-height: 1; }
+.dc-shift { font-size: 0.5rem; font-weight: 700; color: rgba(255,255,255,0.85); margin-top: 1px; }
+.day-card.off { background: rgba(195,35,35,0.7); border-color: rgba(255,80,80,0.25); }
+.day-card.off .dc-shift { font-size: 0.44rem; text-transform: uppercase; letter-spacing: 0.07em; color: rgba(255,200,200,0.9); }
+.day-card.bar    { background: rgba(60,155,90,0.82); border-color: rgba(100,210,130,0.3); }
+.day-card.mangal { background: rgba(210,90,70,0.82); border-color: rgba(255,130,110,0.3); }
+.day-card.pechka { background: rgba(215,140,40,0.82); border-color: rgba(255,180,70,0.3); }
+.day-card.lift   { background: rgba(55,130,210,0.82); border-color: rgba(100,170,255,0.3); }
+.day-card.vac    { background: rgba(0,160,160,0.35); border-color: rgba(0,200,200,0.3); }
+.day-card.vac .dc-shift { color: rgba(180,255,255,0.9); font-size: 0.44rem; text-transform: uppercase; letter-spacing: 0.07em; }
+
+/* Full table — no horizontal scroll, split into two halves */
+.full-table-wrap { padding: 0 0 0.5rem; margin-top: 0.2rem; }
+.full-table-half-label {
+  font-size: 0.52rem; font-weight: 700; color: rgba(255,255,255,0.25);
+  text-transform: uppercase; letter-spacing: 0.08em;
+  padding: 0.6rem 1rem 0.2rem;
+}
+.full-table { border-collapse: separate; border-spacing: 0; font-size: 0.56rem; white-space: nowrap; table-layout: fixed; width: 100%; }
+.full-table th, .full-table td { padding: 0; }
+.ft-name-col {
+  position: sticky; left: 0; z-index: 2;
+  background: #0d0d0d; padding: 0.3rem 0.5rem 0.3rem 1rem;
+  font-weight: 600; color: rgba(255,255,255,0.7);
+  border-right: 1px solid rgba(255,255,255,0.08);
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  font-size: 0.62rem; max-width: 80px; overflow: hidden; text-overflow: ellipsis;
+}
+.ft-head-name {
+  position: sticky; left: 0; top: 0; z-index: 5;
+  background: #1a1a2a; padding: 0.3rem 0.5rem 0.3rem 1rem;
+  border-right: 1px solid rgba(255,255,255,0.08);
+  border-bottom: 2px solid rgba(255,255,255,0.12);
+  font-size: 0.6rem; color: rgba(255,255,255,0.4); font-weight: 600;
+}
+.ft-head-day {
+  position: sticky; top: 0; z-index: 4;
+  background: #1a1a2a; padding: 0.3rem 0.2rem;
+  border-bottom: 2px solid rgba(255,255,255,0.12);
+  text-align: center; color: rgba(255,255,255,0.4); font-weight: 600;
+  min-width: 28px;
+}
+.ft-head-day.wknd { color: rgba(233,69,96,0.7); }
+.ft-cell {
+  text-align: center; padding: 0.22rem 0.15rem;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  font-weight: 700; color: rgba(255,255,255,0.85); min-width: 28px;
+}
+.ft-cell           { color: rgba(255,255,255,0.7); }
+/* Zone cells — background tint; shift text stays white, zone label gets color */
+.ft-cell.ft-z-bar    { background: rgba(76,175,125,0.14) !important; }
+.ft-cell.ft-z-lift   { background: rgba(138,180,248,0.14) !important; }
+.ft-cell.ft-z-pechka { background: rgba(245,168,62,0.14) !important; }
+.ft-cell.ft-z-mangal { background: rgba(245,64,41,0.14) !important; }
+.ft-cell.ft-off      { color: rgba(255,255,255,0.13); }
+.ft-shift { display: block; color: rgba(255,255,255,0.85); }
+.ft-zone  { display: block; font-size: 0.42rem; margin-top: 1px; opacity: 0.9; }
+.ft-cell.ft-z-bar    .ft-zone { color: #4caf7d; }
+.ft-cell.ft-z-lift   .ft-zone { color: #8ab4f8; }
+.ft-cell.ft-z-pechka .ft-zone { color: #f5a83e; }
+.ft-cell.ft-z-mangal .ft-zone { color: #F54029; }
+.ft-row:nth-child(even) .ft-name-col,
+.ft-row:nth-child(even) .ft-cell { background: rgba(255,255,255,0.015); }
+.ft-row-me .ft-name-col { color: #F54029; font-weight: 800; }
+.ft-row-me .ft-cell { background: rgba(233,69,96,0.06) !important; }
+.ft-group-header {
+  font-size: 0.48rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
+  color: rgba(255,255,255,0.25); background: rgba(255,255,255,0.03);
+  padding: 0.28rem 1rem; border-top: 1px solid rgba(255,255,255,0.06);
+}
+/* ── NEXT SHIFT COMPOSITION TAB ── */
+.nsc-date { font-size: 0.7rem; color: rgba(255,255,255,0.35); margin-top: 0.15rem; }
+.nsc-role-header {
+  font-size: 0.5rem; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase;
+  color: rgba(255,255,255,0.28); background: rgba(255,255,255,0.025);
+  padding: 0.3rem 1rem; border-top: 1px solid rgba(255,255,255,0.06);
+}
+.nsc-group {
+  padding: 0.45rem 1rem 0.4rem;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  display: flex; flex-direction: column; gap: 0.2rem;
+}
+.nsc-shift-row { display: flex; align-items: baseline; gap: 0.5rem; }
+.nsc-shift-label {
+  font-size: 0.68rem; font-weight: 800; color: rgba(255,255,255,0.35);
+  min-width: 2.8rem; flex-shrink: 0;
+}
+.nsc-names { font-size: 0.82rem; color: rgba(255,255,255,0.82); line-height: 1.5; flex: 1; }
+.nsc-myshift {
+  padding: 0.7rem 1rem; margin-top: 0.2rem;
+  border-top: 1px solid rgba(255,255,255,0.06);
+  font-size: 0.65rem; color: rgba(255,255,255,0.3);
+}

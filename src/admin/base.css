@@ -1,0 +1,184 @@
+/* ───────────────────────────────────────────
+   DESIGN TOKENS
+   ─────────────────────────────────────────── */
+:root {
+  /* Brand */
+  --wine:        #7a2330;
+  --wine-dark:   #4a1520;
+  --wine-light:  #9c2f40;
+  --gold:        #b8935a;
+  --gold-light:  #d4a96a;
+  --gold-dim:    rgba(184,147,90,0.15);
+  /* Light surfaces (manager + global) */
+  --canvas:      #f4efe8;
+  --panel:       #ffffff;
+  --panel-2:     #faf6f0;
+  --panel-3:     #f0ebe2;
+  /* Light surfaces (employee — kept for stone vars) */
+  --stone:       #f2ece4;
+  --stone-2:     #e8dfd4;
+  --stone-3:     #ddd4c8;
+  /* Text — dark on light */
+  --t-dark:      #1a1210;
+  --t-mid:       #5c4a42;
+  --t-muted:     #8a7068;
+  --t-ghost:     rgba(26,18,10,0.32);
+  --t-soft:      rgba(26,18,10,0.58);
+  --t-main:      rgba(26,18,10,0.88);
+  /* Borders — dark on light */
+  --b-soft:      rgba(26,18,10,0.07);
+  --b-mid:       rgba(26,18,10,0.12);
+  --b-warm:      rgba(26,18,10,0.2);
+  /* Zone palette */
+  --z-bar:    #b6d7a8;
+  --z-pech:   #f6b26b;
+  --z-mang:   #ea9999;
+  --z-lift:   #9fc5e8;
+  /* Typography */
+  --fd: 'Cormorant Garamond', Georgia, serif;
+  --fb: 'Inter', system-ui, sans-serif;
+  /* Radius */
+  --r-sm:  6px;
+  --r-md:  10px;
+  --r-lg:  16px;
+  --r-xl:  24px;
+}
+/* ───────────────────────────────────────────
+   RESET & BASE
+   ─────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body { font-family: var(--fb); background: var(--canvas); color: var(--t-main); }
+button { font-family: var(--fb); cursor: pointer; border: none; }
+input, textarea, select { font-family: var(--fb); }
+a { color: var(--gold); }
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(26,18,10,0.12); border-radius: 3px; }
+/* ───────────────────────────────────────────
+   SCREEN SYSTEM
+   ─────────────────────────────────────────── */
+.screen {
+  position: fixed; inset: 0;
+  display: none;
+  overflow: hidden;
+}
+.screen.active { display: flex; }
+/* ───────────────────────────────────────────
+   SETUP WIZARD
+   ─────────────────────────────────────────── */
+#screen-setup {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--canvas);
+  padding: 1.5rem;
+  overflow-y: auto;
+}
+.setup-card {
+  width: 100%; max-width: 500px;
+  background: var(--panel);
+  border: 1px solid var(--b-mid);
+  border-radius: var(--r-xl);
+  padding: 2.5rem;
+}
+.setup-logo {
+  font-family: var(--fd);
+  font-size: 1.6rem;
+  font-weight: 400;
+  color: var(--gold);
+  margin-bottom: 0.2rem;
+}
+.setup-title {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--t-ghost);
+  margin-bottom: 1.75rem;
+}
+.setup-desc {
+  font-size: 0.82rem;
+  color: var(--t-ghost);
+  line-height: 1.65;
+  margin-bottom: 1.5rem;
+}
+.sf { margin-bottom: 0.875rem; }
+.sf label {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--t-ghost);
+  margin-bottom: 0.3rem;
+}
+.sf input {
+  width: 100%;
+  background: rgba(26,18,10,0.04);
+  border: 1px solid var(--b-soft);
+  border-radius: var(--r-sm);
+  padding: 0.6rem 0.875rem;
+  color: var(--t-main);
+  font-size: 0.875rem;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.sf input:focus { border-color: var(--gold); background: rgba(26,18,10,0.06); }
+.btn-setup {
+  width: 100%; margin-top: 1.25rem;
+  background: var(--wine);
+  color: #fff;
+  border-radius: var(--r-md);
+  padding: 0.8rem;
+  font-size: 0.875rem; font-weight: 500;
+  transition: background 0.2s;
+}
+.btn-setup:hover { background: var(--wine-light); }
+.setup-note {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  background: rgba(184,147,90,0.08);
+  border: 1px solid rgba(184,147,90,0.18);
+  border-radius: var(--r-md);
+  font-size: 0.75rem;
+  color: var(--t-ghost);
+  line-height: 1.55;
+}
+/* ───────────────────────────────────────────
+   LOADING OVERLAY
+   ─────────────────────────────────────────── */
+#loading {
+  position: fixed; inset: 0; z-index: 999;
+  background: var(--canvas);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 1rem;
+}
+#loading.hidden { display: none; }
+.spinner {
+  width: 30px; height: 30px;
+  border: 2px solid rgba(26,18,10,0.1);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { font-size: 0.75rem; color: var(--t-ghost); }
+/* ───────────────────────────────────────────
+   TOAST
+   ─────────────────────────────────────────── */
+#toast {
+  position: fixed; bottom: 1.5rem; left: 50%;
+  transform: translateX(-50%) translateY(10px);
+  background: var(--panel);
+  border: 1px solid var(--b-warm);
+  border-radius: 8px;
+  padding: 0.6rem 1.25rem;
+  font-size: 0.82rem; color: var(--t-main);
+  box-shadow: 0 6px 24px rgba(26,18,10,0.18);
+  z-index: 9000;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.25s, transform 0.25s;
+  white-space: nowrap;
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }

@@ -1,0 +1,104 @@
+import { empSt } from './state.js';
+import { saveSetup } from './firebase.js';
+import { boot } from './boot.js';
+import { np, npDel, checkPin } from './auth.js';
+import { goLogin } from './ui.js';
+import { openEmpForm, applyQuick, showConfirm, closeConfirm, submitWish } from './wishes-form.js';
+import { openPopup, setShift, setZone } from './schedule.js';
+import { switchTab } from './navigation.js';
+import { filterExceptions, saveException } from './wishes.js';
+import { syncSub, savePeriodCfg, saveNorms, publishNextPeriod, unpublishNextPeriod, clearWishes, clearExceptions, clearSched } from './settings.js';
+import { addEmp, removeEmp, startRenameEmp, changePin, editVac, changeSub, editNote, moveEmp } from './employees.js';
+import { addManager, saveMgrCreds, removeManager } from './managers.js';
+import { openAchPanel, closeAchPanel, addTask, removeTask, confirmTask, rejectTask, addAch, removeAch } from './achievements.js';
+import { addEvent, toggleEventPast, deleteEvent } from './events.js';
+import { saveMgrVacInline, clearMgrVacInline, saveVacInline, clearVacInline, clearAllVacations } from './vacations.js';
+import { goAfterSuccess } from './employee-view.js';
+import { renderHistory, viewHistPeriod } from './history.js';
+import { sendShiftReminders } from './push.js';
+import { sendAnonReply } from './feedback.js';
+
+// Bridge for inline handlers in static and dynamically rendered markup.
+Object.assign(window, {
+  empSt,
+  saveSetup,
+  np,
+  npDel,
+  checkPin,
+  goLogin,
+  openEmpForm,
+  applyQuick,
+  showConfirm,
+  closeConfirm,
+  submitWish,
+  openPopup,
+  setShift,
+  setZone,
+  switchTab,
+  filterExceptions,
+  saveException,
+  syncSub,
+  savePeriodCfg,
+  saveNorms,
+  publishNextPeriod,
+  unpublishNextPeriod,
+  addEmp,
+  removeEmp,
+  addManager,
+  saveMgrCreds,
+  removeManager,
+  openAchPanel,
+  closeAchPanel,
+  addTask,
+  removeTask,
+  confirmTask,
+  rejectTask,
+  addAch,
+  removeAch,
+  addEvent,
+  toggleEventPast,
+  deleteEvent,
+  startRenameEmp,
+  changePin,
+  editVac,
+  saveMgrVacInline,
+  clearMgrVacInline,
+  saveVacInline,
+  clearVacInline,
+  clearAllVacations,
+  clearWishes,
+  clearExceptions,
+  changeSub,
+  editNote,
+  clearSched,
+  moveEmp,
+  goAfterSuccess,
+  renderHistory,
+  viewHistPeriod,
+  sendShiftReminders,
+  sendAnonReply
+});
+
+/* ──────────────────────────────────────
+   KEYBOARD — LOGIN SCREEN
+   ────────────────────────────────────── */
+document.addEventListener('keydown', ev => {
+  if (!document.getElementById('screen-login').classList.contains('active')) return;
+  if (/^\d$/.test(ev.key)) np(ev.key);
+  else if (ev.key === 'Backspace') npDel();
+});
+
+/* ──────────────────────────────────────
+   PWA — SERVICE WORKER REGISTRATION
+   ────────────────────────────────────── */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/OneSignalSDKWorker.js', { scope: '/' })
+      .catch(e => console.warn('SW reg failed:', e));
+  });
+}
+
+/* ──────────────────────────────────────
+   START
+   ────────────────────────────────────── */
+boot();

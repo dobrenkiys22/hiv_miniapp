@@ -1,0 +1,17 @@
+export const state = {
+  db: null,
+  appCfg: {},
+  employees: [],
+  schedData: {},
+  mgrSchedData: {},
+  managers: [],
+  wishesArr: [],
+  curUser: null,
+  isMgr: false,
+  periodKey: '',
+  unsubSched: null,
+  unsubWishes: null,
+  popupEmpId: null,
+  popupDay: null,
+  popupIsMgr: false,
+};

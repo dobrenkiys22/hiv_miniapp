@@ -1,0 +1,75 @@
+/* ── ANIMATE ── */
+@keyframes ringDraw {
+  from { stroke-dashoffset: 339; }
+}
+.ring-arc { animation: ringDraw 1s cubic-bezier(.4,0,.2,1) forwards; }
+
+/* ── LOGIN SCREEN ── */
+.login-screen {
+  position: absolute;
+  inset: 0;
+  background: #0d0d0d;
+  z-index: 999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1.75rem;
+}
+.login-logo {
+  margin-bottom: 2.5rem;
+  opacity: 0.95;
+}
+.login-logo svg { width: 140px; height: auto; }
+.login-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #F54029;
+  margin-bottom: 0.35rem;
+  text-align: center;
+}
+.login-sub {
+  font-size: 0.78rem;
+  color: rgba(245,64,41,0.65);
+  margin-bottom: 2rem;
+  text-align: center;
+}
+.login-input {
+  width: 100%;
+  background: #1c1c1c;
+  border: 1.5px solid rgba(245,64,41,0.25);
+  border-radius: 14px;
+  padding: 0.85rem 1rem;
+  font-size: 1rem;
+  color: #fff;
+  outline: none;
+  text-align: center;
+  letter-spacing: 0.15em;
+  margin-bottom: 0.75rem;
+  transition: border-color 0.2s;
+}
+.login-input:focus { border-color: rgba(245,64,41,0.7); }
+.login-input.error { border-color: rgba(245,64,41,0.9); animation: loginShake 0.3s; }
+@keyframes loginShake {
+  0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)}
+}
+.login-btn {
+  width: 100%;
+  background: #F54029;
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.95rem;
+  border: none;
+  border-radius: 14px;
+  padding: 0.9rem;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.login-btn:active { opacity: 0.8; }
+.login-error {
+  font-size: 0.75rem;
+  color: #F54029;
+  margin-top: 0.5rem;
+  text-align: center;
+  min-height: 1rem;
+}

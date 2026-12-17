@@ -1,0 +1,52 @@
+/* ── HOME TAB ── */
+.greeting-block { padding: 1.1rem 1rem 0.8rem; }
+.greeting-line { font-size: 1.3rem; font-weight: 800; color: #fff; line-height: 1.2; }
+.greeting-sub { font-size: 0.75rem; color: rgba(255,255,255,0.4); margin-top: 3px; }
+
+.shift-card {
+  background: linear-gradient(135deg, rgba(233,69,96,0.22), rgba(168,50,80,0.15));
+  border: 1px solid rgba(245,64,41,0.25); border-radius: 16px;
+  padding: 1rem;
+}
+.sc-label { font-size: 0.6rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; color: rgba(233,69,96,0.8); margin-bottom: 0.5rem; }
+.sc-main { display: flex; align-items: center; gap: 0.8rem; }
+.sc-date-pill {
+  background: rgba(245,64,41,0.2); border-radius: 10px; padding: 0.5rem 0.7rem;
+  text-align: center; flex-shrink: 0;
+}
+.sc-day { font-size: 1.4rem; font-weight: 900; color: #fff; line-height: 1; }
+.sc-mon { font-size: 0.55rem; text-transform: uppercase; color: rgba(255,255,255,0.45); letter-spacing: 0.06em; }
+.sc-info { flex: 1; }
+.sc-shift { font-size: 1rem; font-weight: 800; color: #fff; }
+.sc-zone { font-size: 0.72rem; color: rgba(255,255,255,0.55); margin-top: 2px; }
+.sc-zone-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #F54029; margin-right: 4px; vertical-align: middle; }
+.sc-time { font-size: 0.7rem; color: rgba(255,255,255,0.4); margin-top: 4px; }
+
+.mini-event-row {
+  display: flex; align-items: center; gap: 0.7rem; padding: 0.7rem 1rem;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+.mini-event-row:last-child { border-bottom: none; }
+.me-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.me-text { flex: 1; }
+.me-title { font-size: 0.78rem; font-weight: 600; color: #fff; }
+.me-when { font-size: 0.63rem; color: rgba(255,255,255,0.4); margin-top: 1px; }
+.me-arrow { font-size: 0.7rem; color: rgba(255,255,255,0.2); }
+
+.bday-mini-row {
+  display: flex; align-items: center; gap: 0.7rem; padding: 0.7rem 1rem;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+.bday-mini-row:last-child { border-bottom: none; }
+.bm-avatar {
+  width: 32px; height: 32px; border-radius: 50%;
+  background: #252540; display: flex; align-items: center;
+  justify-content: center; font-size: 0.7rem; font-weight: 700; color: #F54029; flex-shrink: 0;
+}
+.bm-name { font-size: 0.78rem; font-weight: 600; color: #fff; }
+.bm-date { font-size: 0.63rem; color: #f472b6; margin-top: 1px; }
+.bm-tag {
+  margin-left: auto; font-size: 0.58rem; font-weight: 700;
+  padding: 0.15rem 0.45rem; border-radius: 20px;
+  background: rgba(244,114,182,0.15); color: #f9a8d4;
+}

@@ -1,0 +1,95 @@
+import { state } from './shared.js';
+import { toast } from './ui.js';
+import { renderSchedGrid } from './schedule.js';
+export { loadManagers, addManager, saveMgrCreds, removeManager, renderManagerList };
+
+// ── МЕНЕДЖЕРЫ ──
+async function loadManagers() {
+  try {
+    const snap = await state.db.collection('managers').get();
+    state.managers = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    renderManagerList();
+    renderSchedGrid();
+  } catch(e) { console.error('loadManagers:', e); }
+}
+
+async function addManager() {
+  const name  = document.getElementById('nm-name').value.trim();
+  const email = (document.getElementById('nm-email').value || '').trim().toLowerCase();
+  const pwd   = document.getElementById('nm-pwd').value.trim();
+  if (!name)  { toast('Введите имя менеджера'); return; }
+  if (!email) { toast('Введите email менеджера'); return; }
+  if (!pwd)   { toast('Введите пин-код'); return; }
+  if (state.managers.some(m => m.name === name)) { toast('Менеджер с таким именем уже есть'); return; }
+  try {
+    const data = { name, email, password: pwd, telegramId: null, vacationDays: [] };
+    const ref = await state.db.collection('managers').add(data);
+    state.managers.push({ id: ref.id, ...data });
+    document.getElementById('nm-name').value  = '';
+    document.getElementById('nm-email').value = '';
+    document.getElementById('nm-pwd').value   = '';
+    renderManagerList();
+    renderSchedGrid();
+    toast(`${name} добавлен как менеджер`);
+  } catch(e) { console.error('addManager:', e); toast('Ошибка: ' + e.message); }
+}
+
+async function saveMgrCreds(id) {
+  const mgr = state.managers.find(m => m.id === id);
+  if (!mgr) return;
+  const newEmail = (document.getElementById('mpe-' + id)?.value || '').trim().toLowerCase();
+  const newPwd   = (document.getElementById('mpp-' + id)?.value || '').trim();
+  const updates  = {};
+  if (newEmail) updates.email    = newEmail;
+  if (newPwd)   updates.password = newPwd;
+  if (!Object.keys(updates).length) { toast('Введи новый email или пароль'); return; }
+  try {
+    await state.db.collection('managers').doc(id).update(updates);
+    if (newEmail) mgr.email    = newEmail;
+    if (newPwd)   mgr.password = newPwd;
+    renderManagerList();
+    toast('Данные менеджера обновлены');
+  } catch(e) { toast('Ошибка: ' + e.message); }
+}
+
+async function removeManager(id, name) {
+  if (!confirm(`Удалить менеджера ${name}?`)) return;
+  try {
+    await state.db.collection('managers').doc(id).delete();
+    state.managers = state.managers.filter(m => m.id !== id);
+    renderManagerList();
+    renderSchedGrid();
+    toast(`${name} удалён`);
+  } catch(e) { toast('Ошибка удаления'); }
+}
+
+function renderManagerList() {
+  const el = document.getElementById('mgr-list-admin');
+  const cnt = document.getElementById('mgr-count');
+  if (cnt) cnt.textContent = state.managers.length;
+  if (!el) return;
+  if (!state.managers.length) {
+    el.innerHTML = '<div style="color:var(--t-ghost);font-size:0.78rem;padding:0.5rem 0;">Нет менеджеров</div>';
+    return;
+  }
+  el.innerHTML = state.managers.map(m =>
+    `<div class="emp-list-row" style="flex-wrap:wrap;gap:0.4rem;padding:0.6rem 0;">
+      <span style="font-weight:600;font-size:0.85rem;flex:0 0 auto;min-width:120px;">${m.name}</span>
+      <span style="font-size:0.7rem;color:var(--t-ghost);flex:0 0 auto;">
+        ${m.email ? `📧 ${m.email}` : '<span style="color:#c0694a;">email не задан</span>'}
+        ${m.telegramId ? '&nbsp;·&nbsp;TG ✓' : ''}
+        ${m.password ? '&nbsp;·&nbsp;ПИН задан' : '<span style="color:#c0694a;">&nbsp;·&nbsp;ПИН не задан</span>'}
+      </span>
+      <div style="display:flex;gap:0.35rem;align-items:center;flex:1;min-width:200px;">
+        <input id="mpe-${m.id}" type="email" placeholder="новый email"
+          style="flex:1.4;border:1px solid var(--b-soft);border-radius:var(--r-sm);padding:0.3rem 0.5rem;font-size:0.72rem;color:var(--t-main);background:#fff;outline:none;min-width:0;"
+          onkeydown="if(event.key==='Enter')saveMgrCreds('${m.id}')">
+        <input id="mpp-${m.id}" type="text" placeholder="новый пин"
+          style="flex:1;border:1px solid var(--b-soft);border-radius:var(--r-sm);padding:0.3rem 0.5rem;font-size:0.72rem;color:var(--t-main);background:#fff;outline:none;min-width:0;"
+          onkeydown="if(event.key==='Enter')saveMgrCreds('${m.id}')">
+        <button class="btn-xs prim" onclick="saveMgrCreds('${m.id}')" title="Сохранить">💾</button>
+        <button class="btn-xs red" onclick="removeManager('${m.id}','${m.name.replace(/'/g,"\\'")}')">✕</button>
+      </div>
+    </div>`
+  ).join('');
+}
