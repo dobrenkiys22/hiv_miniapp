@@ -332,3 +332,27 @@ test('Админка сохраняет день рождения отдельн
   assert.equal(birthdays.example.date,'29.02');
   assert.doesNotMatch(JSON.stringify(await p.evaluate(()=>window.testData.employees)),/29\.02/);
 });
+
+test('Сверка записей отделяет короткие имена и сохраняет ручной выбор',async t=>{
+  const p=await open(t,true);
+  await p.waitForSelector('#screen-login');
+  await p.keyboard.type('3210');
+  await p.click('.np-btn.ok');
+  await p.click('[data-tab="events"]');
+  const id='tg-abc';
+  const calendar={birthdays:{},events:{[id]:{id,title:'Курс',sheetUrl:'https://docs.google.com/',date:'2030-01-01'}}};
+  let saved;
+  await p.route('**/calendar',route=>{
+    const {action,employee}=route.request().postDataJSON();
+    if(action==='match')saved=employee;
+    return route.fulfill({headers:{'Access-Control-Allow-Origin':'https://app.test'},json:action==='attendance'?{entries:[{key:'a',row:3,name:'Алиса',declined:false,employee:saved}]}:calendar});
+  });
+  p.on('dialog',d=>d.accept('mock'));
+  await p.getByText('Открыть календарь Telegram').click();
+  await p.getByText('Сверить запись',{exact:true}).click();
+  const box=p.locator('#attendance-'+id);
+  await box.getByText('Без подтверждённого совпадения · 1').waitFor();
+  await box.locator('select').selectOption('alice');
+  await box.getByText('Все сопоставлены').waitFor();
+  assert.equal(saved,'alice');
+});

@@ -11,7 +11,7 @@ import { syncSub, savePeriodCfg, saveNorms, publishNextPeriod, unpublishNextPeri
 import { editBirthday, unlockCalendar, addEmp, removeEmp, startRenameEmp, changePin, editVac, changeSub, editNote, moveEmp } from './employees.js';
 import { addManager, saveMgrCreds, removeManager } from './managers.js';
 import { openAchPanel, closeAchPanel, addTask, removeTask, confirmTask, rejectTask, addAch, removeAch } from './achievements.js';
-import { addEvent, toggleEventPast, deleteEvent } from './events.js';
+import { editSheet, checkAttendance, addEvent, toggleEventPast, deleteEvent } from './events.js';
 import { saveMgrVacInline, clearMgrVacInline, saveVacInline, clearVacInline, clearAllVacations } from './vacations.js';
 import { goAfterSuccess } from './employee-view.js';
 import { renderHistory, viewHistPeriod } from './history.js';
@@ -57,7 +57,7 @@ Object.assign(window, {
   removeAch,
   addEvent,
   toggleEventPast,
-  deleteEvent,
+  editSheet, checkAttendance, deleteEvent,
   startRenameEmp,
   changePin,
   editVac,

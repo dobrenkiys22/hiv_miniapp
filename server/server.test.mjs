@@ -174,3 +174,22 @@ test('Owner calendar: dates, duplicates, secret, private chat only',async()=>{
   assert.equal((await service.admin({...write,date:'29.02'})).birthdays.staff.date,'29.02');
   assert.deepEqual((await service.admin({...write,date:''})).birthdays,{});
 });
+
+import {announcement,linkRegistration,registrations,sheetLink,readSheet} from './registration.mjs';
+test('Sheet announcement matches only one upcoming event per date and preserves gid',async()=>{
+  const now=Date.UTC(2026,11,18);
+  const url='https://docs.google.com/spreadsheets/d/example_sheet_12345/edit?gid=42#gid=42';
+  const notice=announcement({text:'14.12 в 14.00 Тренинг\n21.12 в 14.00 Тренинг\n'+url,date:now/1000});
+  const events=[{sortKey:'2026-12-14'},{sortKey:'2026-12-21'}];
+  assert.equal(linkRegistration(events,notice,now),true);
+  assert.equal(events[0].sheetUrl,undefined);
+  assert.equal(events[1].sheetUrl,url);
+  assert.equal(linkRegistration(events,notice,now),false);
+  assert.equal(linkRegistration([{sortKey:'2026-12-21'},{sortKey:'2026-12-21'}],notice,now),false);
+  assert.equal(announcement({caption:'21.12 Ссылка',caption_entities:[{url}],date:now/1000}).sheetUrl,url);
+  assert.equal(sheetLink(url.replace('google.com','google.com.example.org')),undefined);
+  await assert.rejects(readSheet(events[1],async()=>Response.redirect('https://example.org')));
+  const csv='"14.12 красное\n14.00",,"21.12 белое\n14.00",,,не могу ни в один из дней,\r\nА,Трубная,Б,труба ,,В,Трубная\r\n,,Г,Другой';
+  assert.deepEqual(registrations(csv,events[1]).map(e=>[e.name,e.declined]),[['Б',false],['В',true]]);
+  assert.throws(()=>registrations(csv,{sortKey:'2026-12-22'}));
+});

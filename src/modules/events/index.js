@@ -74,7 +74,7 @@ function evCard(i, ev, dimmed) {
   }
   const rsvpBadge = ev.allowRsvp
     ? `<span class="ev-rsvp-badge">📋 запись</span>` : '';
-  const regBadge = ev.sheetUrl
+  const regBadge = !dimmed && ev.sheetUrl
     ? `<span style="font-size:0.58rem;background:rgba(245,64,41,0.15);color:#F54029;border:1px solid rgba(245,64,41,0.35);padding:0.1rem 0.4rem;border-radius:6px;font-weight:700;display:inline-block;margin-top:4px;">🔴 регистрация</span>`
     : '';
   return `
@@ -119,9 +119,9 @@ function openEvModal(i) {
     </div>`;
   }
 
-  if (ev.sheetUrl) {
-    btns += `<a class="ev-modal-link-btn" href="${ev.sheetUrl}" target="_blank" style="margin-bottom:0.5rem;background:rgba(39,174,96,0.15);color:#27ae60;border:1px solid rgba(39,174,96,0.3);">
-      📊 Записаться (Google Таблица)
+  if (/^https:\/\/docs\.google\.com\/spreadsheets\//.test(ev.sheetUrl) && !ev._isPast && !ev.past) {
+    btns += `<a class="ev-modal-link-btn" rel="noopener noreferrer" href="${ev.sheetUrl.replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}" target="_blank" style="margin-bottom:0.5rem;background:rgba(39,174,96,0.15);color:#27ae60;border:1px solid rgba(39,174,96,0.3);">
+      📊 Открыть таблицу записи
     </a>`;
   }
   if (ev.organizers && ev.organizers.length) {

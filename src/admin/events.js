@@ -74,6 +74,9 @@ async function renderAdminEvents() {
         ${orgs ? `<div style="font-size:0.7rem;color:var(--t-soft);">${orgs}</div>` : ''}
         ${addedByStr}
         ${ev.sheetUrl ? `<div style="font-size:0.7rem;color:#27ae60;">📊 Google Таблица</div>` : ''}
+        ${calendar.events[ev.id] ? `<button class="btn-xs" onclick="editSheet('${ev.id}')">Таблица</button>
+        ${ev.sheetUrl? `<button class="btn-xs" onclick="checkAttendance('${ev.id}')">Сверить запись</button>`:''}
+        <div id="attendance-${ev.id}"></div>` : ''}
         ${rsvpHtml}
       </div>
       <div style="display:flex;gap:0.4rem;flex-shrink:0;">
@@ -135,4 +138,72 @@ async function deleteEvent(id) {
     _adminEvents = _adminEvents.filter(e => e.id !== id);
     renderAdminEvents();
   } catch(e) { toast('Ошибка: ' + e.message); }
+}
+
+export async function editSheet(id){
+  const sheetUrl=prompt('Ссылка на Google Таблицу. Очисти для закрытия записи.',calendar.events[id]?.sheetUrl||'')?.trim();
+  if(sheetUrl===undefined)return;
+  try{
+    await changeCalendar({action:'sheet',id,sheetUrl});
+    await loadAdminEvents();
+  }catch{toast('Проверь ссылку на таблицу и код календаря');}
+}
+
+export function matchStaff(name,employees){
+  const normalize=s=>s.toLowerCase().replace(/ё/g,'е').trim().split(/\s+/).sort().join(' ');
+  const key=normalize(name);
+  if(!/^[а-яa-z-]{2,} [а-яa-z-]{2,}$/.test(key))return '';
+  const matches=employees.filter(e=>normalize(e.name)===key);
+  return matches.length===1?matches[0].id:'';
+}
+export async function checkAttendance(id){
+  const box=document.getElementById('attendance-'+id);
+  box.style.cssText='font-size:13px;line-height:1.55;overflow-wrap:anywhere;margin-top:8px';
+  box.textContent='Читаем таблицу…';
+  let rows;
+  try{rows=await changeCalendar({action:'attendance',id});}
+  catch{box.textContent='Не удалось прочитать лист. Проверь доступ, код календаря и заголовок с датой.';return;}
+  if(!box.isConnected)return;
+  const staff=[...state.employees].sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+  const line=(text,tag='div')=>{
+    const el=document.createElement(tag);el.textContent=text;box.append(el);return el;
+  };
+  function draw(){
+    box.replaceChildren();
+    const found=new Set();
+    const entries=rows.map(r=>{
+      const selected=r.employee||matchStaff(r.name,staff);
+      const person=staff.find(e=>e.id===selected);
+      if(person)found.add(person.id);
+      return {...r,person};
+    });
+    for(const declined of [false,true]){
+      const group=entries.filter(e=>e.declined===declined);
+      line((declined?'Не могут ни в один день':'Записи на эту дату')+' · '+group.length,'strong');
+      for(const row of group){
+        const label=line('Строка '+row.row+' · '+row.name+' ');
+        const select=document.createElement('select');
+        select.style.maxWidth='100%';
+        select.add(new Option('Уточнить сотрудника',''));
+        for(const e of staff)select.add(new Option(e.name,e.id));
+        select.value=row.person?.id||'';
+        select.onchange=async()=>{
+          select.disabled=true;
+          try{
+            const employee=select.value;
+            await changeCalendar({action:'match',id,key:row.key,employee});
+            rows.find(r=>r.key===row.key).employee=employee;
+          }catch{toast('Не удалось сохранить выбор');}
+          draw();
+        };
+        label.append(select);
+      }
+      line('');
+    }
+    const missing=staff.filter(e=>!found.has(e.id));
+    line('Без подтверждённого совпадения · '+missing.length,'strong');
+    line(missing.map(e=>e.name).join(', ')||'Все сопоставлены');
+    line('Короткие имена проверь вручную. Повторное нажатие «Сверить запись» обновит данные.');
+  }
+  draw();
 }

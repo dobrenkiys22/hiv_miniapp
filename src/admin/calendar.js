@@ -11,7 +11,9 @@ export async function changeCalendar(change={action:'read'}){
     if(response.status===403)code='';
     throw Error('Проверь код календаря и соединение');
   }
-  calendar=await response.json();
+  const data=await response.json();
+  if(change.action==='attendance')return data.entries;
+  calendar=data;
 }
 export function validBirthday(s){
   if(!/^\d{2}\.\d{2}$/.test(s))return false;

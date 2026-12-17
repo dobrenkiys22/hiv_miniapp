@@ -1,3 +1,4 @@
+import {announcement,linkRegistration,sheetLink,readSheet} from './registration.mjs';
 import {createHash,createHmac,timingSafeEqual} from 'node:crypto';
 
 const iso = (year,month,day)=>{
@@ -54,6 +55,11 @@ export function calendarService(store,config,clock=Date.now){
     async receive(data){
       const m=data?.message;
       if(!m?.from?.id||m.chat?.type!=='private'||m.chat.id!==m.from.id||String(m.from.id)!==config.owner)return;
+      const notice=announcement(m);
+      if(notice){
+        await update(c=>linkRegistration(c.events,notice,clock()));
+        return;
+      }
       const events=parseEvents(m.text||m.caption,m.date);
       if(!events.length)return;
       await update(c=>{
@@ -62,9 +68,32 @@ export function calendarService(store,config,clock=Date.now){
         return fresh.length>0;
       });
     },
-    async admin({code,action,id,date,name,past}){
+    async admin({code,action,id,date,name,past,sheetUrl,key,employee}){
       if(!valid(code))return null;
       if(action==='read')return update(()=>false);
+      if(/^tg-[a-f0-9]{24}$/.test(id)){
+        if(action==='sheet'&&(sheetUrl===''||sheetLink(sheetUrl))){
+          return update(c=>{
+            if(!c.events[id])return false;
+            c.events[id].sheetUrl=sheetLink(sheetUrl)||'';
+            return true;
+          });
+        }
+        if(action==='attendance'){
+          const c=await update(()=>false);
+          const entries=await readSheet(c.events[id]);
+          return {entries:entries.map(e=>({...e,employee:c.matches?.[e.key]}))};
+        }
+        if(action==='match'&&/^[a-f0-9]{24}$/.test(key)&&typeof employee==='string'&&/^[\w-]{0,100}$/.test(employee)){
+          return update(c=>{
+            if(!c.events[id])return false;
+            c.matches??={};
+            if(employee)c.matches[key]=employee;
+            else delete c.matches[key];
+            return true;
+          });
+        }
+      }
       if(action==='birthday'&&/^[\w-]{1,100}$/.test(id)&&typeof name==='string'&&name.length<=120&&
         (date===''||(/^\d\d\.\d\d$/.test(date)&&iso(2000,+date.slice(3),+date.slice(0,2))))){
         return update(c=>{
