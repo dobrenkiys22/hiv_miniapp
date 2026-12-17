@@ -1,0 +1,1 @@
+{"name":"hiv-miniapp","private":true,"scripts":{"test":"node --test tests/ui.test.cjs"},"devDependencies":{"playwright-core":"1.66.0"}}
