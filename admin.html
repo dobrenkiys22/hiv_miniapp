@@ -295,7 +295,8 @@
             </div>
 
             <!-- List -->
-            <div id="events-admin-list"></div>
+            <button onclick="unlockCalendar()">Открыть календарь Telegram</button>
+              <div id="events-admin-list"></div>
           </div>
         </div>
       </div>
@@ -400,6 +401,7 @@
           <div class="adm-section">
             <h3>Добавить сотрудника</h3>
             <div class="adm-row">
+              <div class="adm-f"><label for="ne-birthday">День рождения</label><input id="ne-birthday" placeholder="ДД.ММ" maxlength="5" autocomplete="off"></div>
               <div class="adm-f"><label>Имя</label><input id="ne-name" placeholder="Иван Иванов"></div>
               <div class="adm-f"><label>PIN</label><input id="ne-pin" maxlength="10" placeholder="1234"></div>
             </div>

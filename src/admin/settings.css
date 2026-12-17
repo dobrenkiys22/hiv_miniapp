@@ -82,12 +82,13 @@
 /* Employee list */
 .emp-list {}
 .emp-list-row {
+  flex-wrap: wrap;
   display: flex; align-items: center; gap: 0.5rem;
   padding: 0.5rem 0;
   border-bottom: 1px solid var(--b-soft);
 }
 .emp-list-row:last-child { border-bottom: none; }
-.elr-name { flex: 1; font-size: 0.78rem; color: var(--t-soft); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.elr-name { flex: 1 0 100px; font-size: 0.78rem; color: var(--t-soft); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .elr-name:hover { color: var(--wine); text-decoration: underline dotted; }
 .elr-sub  { font-size: 0.65rem; color: var(--t-ghost); flex-shrink: 0; }
 .elr-pin  {

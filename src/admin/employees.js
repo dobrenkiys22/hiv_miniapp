@@ -1,3 +1,5 @@
+import {calendar, changeCalendar, validBirthday} from './calendar.js';
+import {loadAdminEvents} from './events.js';
 import { state } from './shared.js';
 import { toast } from './ui.js';
 import { renderSchedGrid } from './schedule.js';
@@ -5,7 +7,32 @@ import { renderStatus, renderExceptions } from './wishes.js';
 import { renderAdmin } from './settings-view.js';
 export { addEmp, removeEmp, startRenameEmp, changePin, editVac, changeSub, editNote, moveEmp };
 
+export async function unlockCalendar(){
+  try{
+    await changeCalendar();
+    renderAdmin();
+    await loadAdminEvents();
+    toast('Календарь открыт');
+  }catch(e){toast(e.message);}
+}
+export async function editBirthday(id){
+  const employee=state.employees.find(e=>e.id===id);
+  if(!employee)return;
+  try{
+    await changeCalendar();
+    const date=prompt('День рождения · ДД.ММ. Очисти поле для удаления.',calendar.birthdays[id]?.date||'')?.trim();
+    if(date===undefined)return;
+    if(date&&!validBirthday(date))return toast('Проверь дату в формате ДД.ММ');
+    await changeCalendar({action:'birthday',id,name:employee.name,date});
+    renderAdmin();
+    toast('Календарь обновлён');
+  }catch(e){toast(e.message);}
+}
+
 async function addEmp() {
+  const field=document.getElementById('ne-birthday');
+  const date=field.value.trim();
+  if(date&&!validBirthday(date))return toast('Проверь дату в формате ДД.ММ');
   const name   = document.getElementById('ne-name').value.trim();
   const pin    = document.getElementById('ne-pin').value.trim();
   const dept   = document.getElementById('ne-dept').value;
@@ -17,7 +44,16 @@ async function addEmp() {
   const maxOrder = state.employees.length ? Math.max(...state.employees.map(e => e.order ?? 0)) : 0;
   const data = { name, pin, dept, sub, maxOff, vacationDays: [], order: maxOrder + 10 };
   try {
+    if(date){
+      try{await changeCalendar();}catch(e){return toast(e.message);}
+    }
     const ref = await state.db.collection('employees').add(data);
+    let failed=false;
+    if(date){
+      try{await changeCalendar({action:'birthday',id:ref.id,name,date});}
+      catch{failed=true;}
+    }
+    field.value='';
     state.employees.push({ id: ref.id, ...data });
     document.getElementById('ne-name').value = '';
     document.getElementById('ne-pin').value  = '';
@@ -25,13 +61,15 @@ async function addEmp() {
     renderSchedGrid();
     renderStatus();
     renderExceptions();
-    toast(`${name} добавлен`);
+    toast(failed?'Сотрудник добавлен. Повтори ввод даты через 🎂.':name+' добавлен');
   } catch(e) { toast('Ошибка добавления'); }
 }
 
 async function removeEmp(id, name) {
   if (!confirm(`Удалить ${name}?`)) return;
   try {
+    await changeCalendar();
+    if(calendar.birthdays[id])await changeCalendar({action:'birthday',id,name,date:''});
     await state.db.collection('employees').doc(id).delete();
     state.employees = state.employees.filter(e => e.id !== id);
     renderAdmin();
@@ -71,6 +109,10 @@ function startRenameEmp(id) {
     try {
       await state.db.collection('employees').doc(id).update({ name: newName });
       emp.name = newName;
+      if(calendar.birthdays[id]){
+        try {await changeCalendar({action:'birthday',id,name:newName,date:calendar.birthdays[id].date});}
+        catch {toast('Обнови имя в календаре через 🎂');cell.textContent=newName;return;}
+      }
       cell.textContent = newName;
       toast('✓ Имя обновлено');
     } catch(e) {

@@ -28,6 +28,7 @@ export function startPilot({pilot, session}) {
       }
       if (!data.pilot) throw Error('Conflict');
       pilot = data.pilot;
+      document.dispatchEvent(new Event('hiv-calendar'));
       for (const update of listeners) update();
       notice.textContent = 'Тестовый график · отдельно от ресторана';
     });
@@ -36,6 +37,7 @@ export function startPilot({pilot, session}) {
   }
   function rows(name) {
     switch (name) {
+      case 'events': return Object.fromEntries((pilot.events||[]).map(e=>[e.id,e]));
       case 'config': return {main:pilot.config};
       case 'employees': return Object.fromEntries(pilot.employees.map(e=>[e.id,e]));
       case 'schedules': return {[pilot.config.key]:{cells:pilot.cells,managers:{}}};
@@ -76,7 +78,7 @@ export function startPilot({pilot, session}) {
       }
     };
   }
-  usePilot({collection,isPilot:true,async reply(id,action) {
+  usePilot({get birthdays(){return pilot.birthdays;},collection,isPilot:true,async reply(id,action) {
     try { await send({id,action}); }
     catch { if (session) alert('Проверь соединение и актуальность заявки.'); }
   }});

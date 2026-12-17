@@ -16,7 +16,7 @@ function fakeFirebase({ peer, request, denied, outside }) {
     employees: { alice: { name: 'Алиса Тест', pin: '1234', dept: 'Зал', sub: 'Офики', order: 1, vacationDays: [3] } },
     managers: { bob: { name: 'Борис', password: '5678' } },
     schedules: { '2030_август_1-15': { cells: { alice: { days: { 1: 'У' } } }, managers: {} } },
-    wishes: {}, events: {}, swapRequests: {}, anonymousFeedback: {}
+    wishes: {}, events: {test:{title:'Тренинг',type:'training',date:'2030-08-03',sortKey:'2030-08-03',desc:'',organizers:[]}}, swapRequests: {}, anonymousFeedback: {}
   };
   if (peer) {
     data.employees.eva = { name: 'Ева Тест', pin: '8765', dept: 'Зал', sub: 'Офики', order: 2 };
@@ -38,7 +38,7 @@ function fakeFirebase({ peer, request, denied, outside }) {
       where() { return this; }, orderBy() { return this; }, limit() { return this; },
       onSnapshot(fn) { queueMicrotask(() => fn(snapshot())); return () => {}; },
       async add(value) {
-        if (name !== 'swapRequests') throw Error('Unexpected add');
+        if (name !== 'employees' && name !== 'swapRequests') throw Error('Unexpected add');
         rows.example = structuredClone(value);
         return { id: 'example' };
       },
@@ -300,4 +300,35 @@ test('Привязка PIN открывает только тестовый гр
   await p.getByText(/Тестовый график/).waitFor();
   assert.equal(await p.evaluate(()=>window.readAttempts),0);
   assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(localStorage)),/81746293|mock/);
+});
+
+test('Дни рождения по Москве, Новый год, 29 февраля, граница 30 дней',async()=>{
+  const {upcoming}=await import('../src/modules/home/birthdays.js');
+  const rows=['01.01','31.12','29.02','31.01','30.01','31.04'].map(date=>({date,name:'Тест'}));
+  assert.deepEqual(upcoming(rows,Date.parse('2026-12-30T21:00Z')).map(x=>x.days),[0,1,30]);
+  assert.deepEqual(upcoming(rows,Date.parse('2028-02-28T15:00Z')).map(x=>x.days),[1]);
+});
+test('Админка сохраняет день рождения отдельно от открытых карточек',async t=>{
+  const p=await open(t,true);
+  await p.waitForSelector('#screen-login');
+  await p.keyboard.type('3210');
+  await p.click('.np-btn.ok');
+  await p.click('[data-tab="admin"]');
+  const birthdays={};
+  await p.route('**/calendar',route=>{
+    const {action,id,date,name}=route.request().postDataJSON();
+    if(action==='birthday')birthdays[id]={name,date};
+    return route.fulfill({headers:{'Access-Control-Allow-Origin':'https://app.test'},json:{birthdays,events:{}}});
+  });
+  p.on('dialog',d=>d.accept('mock'));
+  await p.fill('#ne-name','Тест');
+  await p.fill('#ne-pin','9988');
+  await p.fill('#ne-birthday','31.04');
+  await p.click('[onclick="addEmp()"]');
+  assert.equal(await p.evaluate(()=>window.testData.employees.example),undefined);
+  await p.fill('#ne-birthday','29.02');
+  await p.click('[onclick="addEmp()"]');
+  await p.locator('#elr-example').getByText(/29\.02/).waitFor();
+  assert.equal(birthdays.example.date,'29.02');
+  assert.doesNotMatch(JSON.stringify(await p.evaluate(()=>window.testData.employees)),/29\.02/);
 });

@@ -27,7 +27,7 @@ function cells(s, cfg) {
 export function view(s,self,now) {
   const config=demoPeriod(now);
   if (s.demo.key!==config.key) s.demo={key:config.key};
-  return {self,config,employees:rows(s),cells:cells(s,config),
+  return {self,config,birthdays:Object.values(s.calendar?.birthdays||{}),events:Object.values(s.calendar?.events||{}),employees:rows(s),cells:cells(s,config),
     requests:(s.demo.requests||[]).filter(r=>r.toEmployeeId===self),
     wish:s.demo.wishes?.[self]||null};
 }

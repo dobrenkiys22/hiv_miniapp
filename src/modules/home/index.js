@@ -1,3 +1,4 @@
+import { renderBirthdays } from './birthdays.js';
 import { EVENTS, fmtEvDate } from '../events/data.js';
 export { renderNextShift, renderBirthdays, renderMiniEvents, updateClock };
 
@@ -39,52 +40,15 @@ function renderNextShift(days, year, monthIdx, periodStart, periodEnd) {
   </div>`;
 }
 
-// ── BIRTHDAYS ──
-const BIRTHDAYS_DATA = [
-  { initials: 'АШ', name: 'Айтан Шавартаев', month: 9,  day: 23 },
-  { initials: 'ДД', name: 'Даня Добренький',  month: 10, day: 4  },
-  { initials: 'БО', name: 'Благов Олег',       month: 10, day: 6  },
-];
-
-const MONTHS_RU_BDAY = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
-
-// вызов после инициализации данных
-
-function daysUntilBirthday(month, day) {
-  const now = new Date();
-  const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  let next = new Date(now.getFullYear(), month - 1, day);
-  if (next < todayMidnight) next.setFullYear(now.getFullYear() + 1);
-  return Math.round((next - todayMidnight) / 86400000);
-}
-
-function renderBirthdays() {
-  const card = document.getElementById('bday-card');
-  if (!card) return;
-  const sorted = BIRTHDAYS_DATA.map(b => ({ ...b, days: daysUntilBirthday(b.month, b.day) }))
-    .sort((a, b) => a.days - b.days);
-  card.innerHTML = sorted.map(b => {
-    const label = b.days === 0 ? '🎂 Сегодня!' : `через ${b.days} дн.`;
-    const dateStr = `${b.day} ${MONTHS_RU_BDAY[b.month - 1]}`;
-    return `<div class="bday-mini-row">
-      <div class="bm-avatar">${b.initials}</div>
-      <div>
-        <div class="bm-name">${b.name}</div>
-        <div class="bm-date">${dateStr}</div>
-      </div>
-      <div class="bm-tag">${label}</div>
-    </div>`;
-  }).join('');
-}
-
 function renderMiniEvents() {
   const container = document.getElementById('mini-events-container');
   if (!container) return;
   const dotColors = { sport:'#F54029', training:'#8ab4f8', fun:'#fbbf24', corp:'#f5c842', birthday:'#6fcfa0' };
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = new Date(Date.now()+10800000).toISOString().slice(0, 10);
   const upcoming = EVENTS
     .filter(ev => {
-      const key = ev.sortKey || ev.date || '';
+      if(ev.past)return false;
+      const key = ev.endKey || ev.sortKey || ev.date || '';
       return key ? key >= todayStr : (!ev._isPast && !ev.past);
     })
     .sort((a, b) => {

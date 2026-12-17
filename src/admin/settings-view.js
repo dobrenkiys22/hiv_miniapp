@@ -1,3 +1,4 @@
+import {calendar} from './calendar.js';
 import { state } from './shared.js';
 import { NORMS } from './schedule.js';
 import { renderManagerList } from './managers.js';
@@ -69,6 +70,7 @@ function renderAdmin() {
       </select>
       <div class="elr-pin" onclick="changePin('${emp.id}')" title="Изменить PIN">🔑 ${emp.pin}</div>
       <span class="note-btn ${hasNote?'has-note':''}" onclick="editNote('${emp.id}')" title="${hasNote?'Заметка: '+emp.managerNote:'Добавить заметку'}">📝</span>
+      <button class="btn-xs" title="День рождения" onclick="editBirthday('${emp.id}')">🎂 ${calendar.birthdays[emp.id]?.date||''}</button>
       <button class="btn-xs" onclick="editVac('${emp.id}')">Отпуск</button>
       <button class="btn-xs" onclick="openAchPanel('${emp.id}')" title="Ачивки и задания">🏅</button>
       <button class="btn-xs red" onclick="removeEmp('${emp.id}','${emp.name.replace(/'/g,'\\\'')}')" title="Удалить">✕</button>

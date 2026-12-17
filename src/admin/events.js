@@ -1,3 +1,4 @@
+import {calendar,changeCalendar} from './calendar.js';
 import { state } from './shared.js';
 import { toast } from './ui.js';
 export { loadAdminEvents, addEvent, toggleEventPast, deleteEvent };
@@ -14,6 +15,8 @@ async function loadAdminEvents() {
     const snap = await state.db.collection('events').get();
     _adminEvents = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   }
+  _adminEvents.push(...Object.values(calendar.events));
+  _adminEvents.sort((a,b)=>String(a.sortKey).localeCompare(String(b.sortKey)));
   renderAdminEvents();
 }
 
@@ -116,7 +119,8 @@ async function addEvent() {
 
 async function toggleEventPast(id, past) {
   try {
-    await state.db.collection('events').doc(id).update({ past });
+    if(calendar.events[id])await changeCalendar({action:'past',id,past});
+    else await state.db.collection('events').doc(id).update({ past });
     const ev = _adminEvents.find(e => e.id === id);
     if (ev) ev.past = past;
     renderAdminEvents();
@@ -126,7 +130,8 @@ async function toggleEventPast(id, past) {
 async function deleteEvent(id) {
   if (!confirm('Удалить событие?')) return;
   try {
-    await state.db.collection('events').doc(id).delete();
+    if(calendar.events[id])await changeCalendar({action:'delete',id});
+    else await state.db.collection('events').doc(id).delete();
     _adminEvents = _adminEvents.filter(e => e.id !== id);
     renderAdminEvents();
   } catch(e) { toast('Ошибка: ' + e.message); }

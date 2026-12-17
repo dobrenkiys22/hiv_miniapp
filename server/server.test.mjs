@@ -145,3 +145,32 @@ test('Firestore: only scoped mutable fields, with an updateTime precondition',as
   });
   assert.equal(await store.save({version:'version',links:{},attempts:{},demo:{}}),false);
 });
+
+import {parseEvents,calendarService} from './calendar.mjs';
+test('Owner calendar: dates, duplicates, secret, private chat only',async()=>{
+  const date=Date.UTC(2026,11,18)/1000;
+  const text='Зима!\n08.12-09.12 Футбол ⚽ @sample_host\n\n20.12 Тренинг\n31.02 Ошибка\n01.01 Новый год\n22.12 <img>';
+  const items=parseEvents(text,date);
+  assert.deepEqual(items.map(i=>i.sortKey),['2026-12-08','2026-12-20','2027-01-01']);
+  assert.equal(items[0].organizers[0].handle,'sample_host');
+  assert.equal(parseEvents('14.12 в 14.00 Встреча\n21.12 в 14.00 Встреча\nhttps://example.org',date).length,0);
+  assert.equal(items[0].endKey,'2026-12-09');
+  assert.equal(parseEvents('01.02 Встреча',date).length,0);
+  assert.equal(parseEvents('/events 01.02 Встреча',date).length,1);
+  let state={},writes=0;
+  const key=randomBytes(32).toString('hex'),webhook=randomBytes(32).toString('hex');
+  const service=calendarService({read:async()=>structuredClone(state),save:async s=>{state=s;writes++;return true;}},{key,webhook,owner:'42'},()=>date*1000);
+  assert.equal(service.accepts(webhook),true);
+  assert.equal(service.accepts(undefined),false);
+  const post=(id,type)=>service.receive({message:{chat:{id,type},from:{id},date,text}});
+  await post(42,'group');await post(41,'private');
+  assert.equal(writes,0);
+  await post(42,'private');await post(42,'private');
+  assert.equal(writes,1);
+  const code=createHmac('sha256',key).update(String(Math.floor(date/900))).digest('hex').slice(0,32);
+  assert.equal(await service.admin({action:'read'}),null);
+  const write={code,action:'birthday',id:'staff',name:'Тест'};
+  assert.equal(await service.admin({...write,date:'31.02'}),null);
+  assert.equal((await service.admin({...write,date:'29.02'})).birthdays.staff.date,'29.02');
+  assert.deepEqual((await service.admin({...write,date:''})).birthdays,{});
+});

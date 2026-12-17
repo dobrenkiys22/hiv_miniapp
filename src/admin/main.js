@@ -8,7 +8,7 @@ import { openPopup, setShift, setZone } from './schedule.js';
 import { switchTab } from './navigation.js';
 import { filterExceptions, saveException } from './wishes.js';
 import { syncSub, savePeriodCfg, saveNorms, publishNextPeriod, unpublishNextPeriod, clearWishes, clearExceptions, clearSched } from './settings.js';
-import { addEmp, removeEmp, startRenameEmp, changePin, editVac, changeSub, editNote, moveEmp } from './employees.js';
+import { editBirthday, unlockCalendar, addEmp, removeEmp, startRenameEmp, changePin, editVac, changeSub, editNote, moveEmp } from './employees.js';
 import { addManager, saveMgrCreds, removeManager } from './managers.js';
 import { openAchPanel, closeAchPanel, addTask, removeTask, confirmTask, rejectTask, addAch, removeAch } from './achievements.js';
 import { addEvent, toggleEventPast, deleteEvent } from './events.js';
@@ -42,7 +42,7 @@ Object.assign(window, {
   saveNorms,
   publishNextPeriod,
   unpublishNextPeriod,
-  addEmp,
+  editBirthday, unlockCalendar, addEmp,
   removeEmp,
   addManager,
   saveMgrCreds,

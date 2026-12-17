@@ -21,12 +21,12 @@ function renderContent() {
   if (!list) return;
 
   // Авто-расчёт прошедших событий по sortKey (YYYY-MM-DD) относительно сегодня
-  const todayStr = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+  const todayStr = new Date(Date.now()+10800000).toISOString().slice(0, 10); // YYYY-MM-DD
   EVENTS.forEach(ev => {
     if (ev.sortKey) {
       // Считаем событие прошедшим на следующий день после его даты
-      const evDate = ev.sortKey.length === 10 ? ev.sortKey : (ev.sortKey || '');
-      if (evDate && evDate < todayStr) ev._isPast = true;
+      const evDate = ev.endKey || ev.sortKey;
+      if (ev.past || (evDate && evDate < todayStr)) ev._isPast = true;
       else ev._isPast = false;
     } else {
       ev._isPast = !!ev.past;
