@@ -1,8 +1,7 @@
-import { resolveAccess } from './access.mjs';
 import { createServer } from 'node:http';
 import { telegramIdentity } from './telegram.mjs';
 
-export function createApp(getVerifiedToken, grants) {
+export function createApp(getVerifiedToken, service) {
   return createServer({ requestTimeout: 15000, headersTimeout: 10000 }, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Content-Type', 'application/json');
@@ -13,7 +12,7 @@ export function createApp(getVerifiedToken, grants) {
     if (req.url === '/health' && req.method === 'GET') return reply(200,true);
     const token = getVerifiedToken();
     if (req.url === '/ready' && req.method === 'GET') return reply(token ? 200 : 503, !!token);
-    if (!['/telegram/verify','/telegram/access'].includes(req.url)) return reply(404);
+    if (!['/telegram/verify','/telegram/access','/telegram/bind','/pilot/action'].includes(req.url)) return reply(404);
     if (req.headers.origin !== 'https://dobrenkiys22.github.io') return reply(403);
     res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
     if (req.method !== 'POST') return reply(405);
@@ -27,12 +26,25 @@ export function createApp(getVerifiedToken, grants) {
         if (size > 16384) return reply(413);
         chunks.push(chunk);
       }
-      const id = telegramIdentity(Buffer.concat(chunks).toString('utf8'), token);
-      if (!id) return reply(401);
-      if (req.url === '/telegram/verify') return reply(200,true);
-      const access = resolveAccess(id, token, grants);
+      const raw = Buffer.concat(chunks).toString('utf8');
+      let body;
+      if (req.url === '/telegram/bind' || req.url === '/pilot/action') {
+        try { body = JSON.parse(raw); } catch { return reply(400); }
+        if (!body || typeof body !== 'object') return reply(400);
+      }
+      let result;
+      if (req.url === '/pilot/action') {
+        result = await service.action(body.session, body.command);
+      } else {
+        const id = telegramIdentity(body ? body.initData : raw, token);
+        if (!id) return reply(401);
+        if (req.url === '/telegram/verify') return reply(200,true);
+        if (body && typeof body.pin !== 'string') return reply(400);
+        result = await service.access(id, body?.pin);
+      }
+      if (result.error === 'retry') return reply(503);
       res.writeHead(200);
-      return res.end(JSON.stringify(access));
-    } catch { return reply(400); }
+      return res.end(JSON.stringify(result));
+    } catch { return reply(503); }
   });
 }

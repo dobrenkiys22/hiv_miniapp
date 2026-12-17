@@ -1,5 +1,6 @@
 import { firebaseConfig } from './config.js';
 export { db };
+export function usePilot(adapter) { db = adapter; }
 
 let db = null;
 

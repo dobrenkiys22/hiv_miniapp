@@ -43,39 +43,105 @@ test('No key, invalid signature and valid signature return distinct status witho
   assert.equal((await fetch(url+'/sendMessage')).status,404);
 });
 
-test('Only a signed launch with an explicit grant receives a profile', async t => {
-  const { createHash } = await import('node:crypto');
-  const digest = s => createHash('sha256').update(s).digest('hex');
-  const grants = {};
-  const server = createApp(() => key, grants);
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  t.after(() => server.close());
-  const post = (body, origin = 'https://dobrenkiys22.github.io') =>
-    fetch('http://127.0.0.1:' + server.address().port + '/telegram/access',
-      { method:'POST', headers:{origin}, body });
-  assert.equal((await post(raw, 'https://example.org')).status, 403);
-  const pending = await (await post(raw)).json();
-  assert.match(pending.code, /^[A-F0-9]{24}$/);
-  assert.equal(pending.profiles, undefined);
-  const profiles = [digest('employee:alice')];
-  grants[digest(pending.code)] = profiles;
-  assert.equal((await post(pending.code)).status, 401);
-  assert.equal((await post(raw + '&role=manager')).status, 401);
-  assert.deepEqual(await (await post(raw)).json(), {profiles});
+import {accessService} from './access.mjs';
+import {makePin} from './pin.mjs';
+import {firestoreStore} from './registry.mjs';
+
+const pins=['04938517','74190528'];
+const roster=await Promise.all(pins.map(async(pin,i)=>({id:'demo'+i,name:'Demo '+i,active:true,...await makePin(pin)})));
+function fixture(){
+  let time=Date.now();
+  const state={version:1,roster:structuredClone(roster),links:{},attempts:{},demo:{}};
+  const store={read:async()=>structuredClone(state),save:async s=>{
+    if(s.version!==state.version)return false;
+    Object.assign(state,structuredClone(s),{version:s.version+1});return true;
+  }};
+  const init=()=>accessService(store,key,()=>time);
+  return {state,init,service:init(),advance:n=>{time+=n;}};
+}
+test('Only a signed launch reaches the PIN binding handler',async t=>{
+  const {service,state}=fixture();
+  const server=createApp(()=>key,service);
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>server.close());
+  const post=async(path,body,origin='https://dobrenkiys22.github.io')=>
+    fetch('http://127.0.0.1:'+server.address().port+path,{method:'POST',headers:{origin},body});
+  assert.equal((await post('/telegram/access',raw,'https://example.org')).status,403);
+  assert.deepEqual(await (await post('/telegram/access',raw)).json(),{pending:true});
+  assert.equal((await post('/telegram/bind',JSON.stringify({initData:raw+'a',pin:pins[0]}))).status,401);
+  assert.equal(state.version,1);
+  const grant=await (await post('/telegram/bind',JSON.stringify({initData:raw,pin:pins[0],employeeId:'demo1'}))).json();
+  assert.equal(grant.pilot.self,'demo0');
+  assert.equal((await (await post('/telegram/access',raw)).json()).pilot.self,'demo0');
+  for(const field of ['hash','salt','telegramId','pin','nonce'])assert.ok(!JSON.stringify(grant.pilot).includes('"'+field+'"'));
+  assert.ok(!JSON.stringify(state).includes(pins[0]));
 });
 
-test('A revoked pilot cannot recover access from a stale environment variable', async () => {
-  const { createHash } = await import('node:crypto');
-  const hash = value => createHash('sha256').update(value).digest('hex');
-  const previous = process.env.HIV_PILOT;
-  try {
-    process.env.HIV_PILOT = JSON.stringify({identity: hash('hiv:pilot:v1:42'), profiles: [hash('employee:test')]});
-    const {resolveAccess} = await import('./access.mjs?revocation');
-    const result = resolveAccess(42,key);
-    assert.equal(result.profiles,undefined);
-    assert.ok(result.code);
-  } finally {
-    if (previous === undefined) delete process.env.HIV_PILOT;
-    else process.env.HIV_PILOT = previous;
-  }
+test('Two Telegram identities claiming one PIN produce exactly one binding',async()=>{
+  const {service,state}=fixture();
+  const results=await Promise.all([service.access(12,pins[0]),service.access(14,pins[0])]);
+  assert.equal(results.filter(x=>x.session).length,1);
+  assert.equal(Object.keys(state.links).length,1);
+  assert.equal((await service.access(16,pins[0])).error,'denied');
+});
+test('One Telegram account cannot obtain two cards even concurrently',async()=>{
+  const {service,state}=fixture();
+  const grants=await Promise.all(pins.map(pin=>service.access(12,pin)));
+  const ids=new Set(grants.filter(g=>g.session).map(g=>g.pilot.self));
+  assert.equal(ids.size,1);
+  assert.equal(Object.keys(state.links).length,1);
+});
+test('Throttle survives server restart, resets after 15 min, and sessions expire',async()=>{
+  const f=fixture();
+  for(let n=0;n<5;n++)assert.equal((await f.service.access(1,'00000000')).error,'denied');
+  assert.equal((await f.init().access(1,pins[0])).error,'limited');
+  f.advance(901000);
+  const {session}=await f.service.access(1,pins[0]);
+  assert.ok(session);
+  assert.equal((await f.service.action(session+'a',{action:'read'})).error,'denied');
+  f.advance(3600000);
+  assert.equal((await f.service.action(session,{action:'read'})).error,'denied');
+});
+test('Revocation and disabled profile stop both open sessions and subsequent login',async()=>{
+  const {service,state}=fixture();
+  const a=await service.access(3,pins[0]);
+  state.roster[0].active=false;
+  assert.equal((await service.access(3)).error,'denied');
+  assert.equal((await service.action(a.session,{action:'read'})).error,'denied');
+  state.roster[0].active=true;
+  state.links={};
+  assert.equal((await service.action(a.session,{action:'read'})).error,'denied');
+  assert.deepEqual(await service.access(3),{pending:true});
+});
+test('Only recipient may approve, updates atomic, repeated approval rejected and wishes private',async()=>{
+  const {service}=fixture();
+  const a=await service.access(1,pins[0]),b=await service.access(2,pins[1]);
+  const {key:period,periodStart:day}=a.pilot.config;
+  const cmd=(u,action,args={})=>service.action(u.session,{action,period,...args});
+  await cmd(a,'swap',{day,to:b.pilot.self});
+  const id=(await cmd(b,'read')).pilot.requests[0].id;
+  assert.equal((await cmd(a,'accepted',{id})).error,'conflict');
+  const results=await Promise.all([cmd(b,'accepted',{id}),cmd(b,'accepted',{id})]);
+  assert.equal(results.filter(x=>x.pilot).length,1);
+  const current=(await cmd(a,'read')).pilot;
+  assert.equal(current.cells.demo0.days[day],'В');
+  assert.equal(current.cells.demo1.days[day],'У');
+  await cmd(a,'give',{day:day+1});
+  const give=(await cmd(b,'read')).pilot.requests[0].id;
+  assert.equal((await cmd(b,'accepted',{id:give})).pilot.cells.demo1.days[day+1],'В');
+  const wish={offDays:[day],strictDays:[],dayComments:{},dayShifts:{},comment:'Тест',employeeId:'demo1'};
+  assert.equal((await cmd(a,'wish',{wish})).pilot.wish.employeeId,'demo0');
+  assert.equal((await cmd(b,'read')).pilot.wish,null);
+  assert.equal((await cmd(a,'wish',{wish:{...wish,comment:'<script>'}})).error,'conflict');
+});
+test('Firestore: only scoped mutable fields, with an updateTime precondition',async()=>{
+  const responses=[{user_id:'service',expires_in:3600,id_token:'mock'}, {error:{status:'FAILED_PRECONDITION'}}];
+  const store=firestoreStore({uid:'service'},async(url,options)=>{
+    if(options.method==='PATCH'){
+      assert.ok(url.includes('currentDocument.updateTime=version'));
+      assert.deepEqual(Object.keys(JSON.parse(options.body).fields),['links','attempts','demo']);
+    }
+    return Response.json(responses.shift(),{status:responses.length?200:409});
+  });
+  assert.equal(await store.save({version:'version',links:{},attempts:{},demo:{}}),false);
 });

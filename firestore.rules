@@ -1,0 +1,67 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // hivAuth/registry is provisioned only via owner IAM.
+    // owner: Firebase UID, roster: encrypted-at-rest service-only PIN verifier JSON.
+    // links, attempts, demo: bounded JSON, validated by the trusted backend.
+    match /hivAuth/registry {
+      function isAuthenticated() { return request.auth != null; }
+      function isOwner() { return isAuthenticated() && request.auth.uid == resource.data.owner; }
+      function uidUnchanged() { return request.resource.data.owner == resource.data.owner; }
+      function uidNotModified() {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['links','attempts','demo']);
+      }
+      function validRegistry() {
+        let v = request.resource.data;
+        return v.keys().hasOnly(['owner','roster','links','attempts','demo'])
+          && v.keys().hasAll(['owner','roster','links','attempts','demo'])
+          && v.owner is string && v.owner.size() <= 128
+          && v.roster is string && v.roster.size() <= 65536
+          && v.links is string && v.links.size() <= 16384
+          && v.attempts is string && v.attempts.size() <= 32768
+          && v.demo is string && v.demo.size() <= 131072;
+      }
+      allow get: if isOwner();
+      allow update: if isOwner() && uidUnchanged() && uidNotModified() && validRegistry();
+      allow list, create, delete: if false;
+    }
+    // Existing publicly accessible paths for the legacy site, pending migration.
+    match /employees/{doc} {
+      allow read: if true;
+      allow write: if true;
+    }
+    match /schedules/{doc} {
+      allow read: if true;
+      allow write: if true;
+    }
+    match /config/{doc} {
+      allow read: if true;
+      allow write: if true;
+    }
+    match /hiv_employees/{doc} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /wishes/{doc} {
+      allow read: if true;
+      allow write: if true;
+    }
+    match /anonymousFeedback/{doc} {
+      allow read: if true;
+      allow write: if true;
+    }
+    match /swapRequests/{doc} {
+      allow read: if true;
+      allow write: if true;
+    }
+        match /swapRequests/{doc} {
+      allow read: if true;
+      allow write: if true;
+    }
+    match /events/{doc} {
+      allow read, write: if true;
+    }
+    match /managers/{id} { allow read, write: if true;
+    }
+  }
+}

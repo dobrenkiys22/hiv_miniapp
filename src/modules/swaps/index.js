@@ -313,6 +313,7 @@ function renderSwapRequests(requests) {
 }
 
 async function respondSwap(reqId, action) {
+  if (db.isPilot) return db.reply(reqId, action);
   try {
     const reqRef = db.collection('swapRequests').doc(reqId);
     const reqSnap = await reqRef.get();
@@ -363,6 +364,7 @@ async function respondSwap(reqId, action) {
 }
 
 async function acceptGive(reqId, fromEmployeeId, fromShift) {
+  if (db.isPilot) return db.reply(reqId, 'accepted');
   try {
     const reqRef = db.collection('swapRequests').doc(reqId);
     // Транзакция: только первый принявший получает смену

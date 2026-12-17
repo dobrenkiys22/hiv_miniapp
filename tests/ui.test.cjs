@@ -85,7 +85,7 @@ async function open(t, admin = false, options = {}) {
         require('node:crypto').createHash('sha256').update(role).digest('hex'));
       return route.fulfill({ status: options.status || 200,
         headers: { 'Access-Control-Allow-Origin': 'https://app.test' },
-        json: options.pending ? {code:'1234567890ABCDEF12345678'} : {profiles} });
+        json: options.pending ? {pending:true} : {profiles} });
     }
     if (parsed.href.startsWith(base + 'src/')) {
       const path = parsed.href.slice(base.length).split('?')[0];
@@ -111,7 +111,7 @@ async function login(page) {
 }
 
 test('Вне Telegram и до подтверждения привязки нет чтения базы', async t => {
-  for (const [options, label] of [[{outside:true}, /Открыть бота/], [{pending:true}, /1234 5678/]]) {
+  for (const [options, label] of [[{outside:true}, /Открыть бота/], [{pending:true}, /Введи PIN/]]) {
     const p = await open(t, false, options);
     await p.getByText(label).waitFor();
     assert.equal(await p.evaluate(() => window.readAttempts), 0);
@@ -279,7 +279,25 @@ test('Старые локальные данные не обходят прив�
     localStorage.setItem('hiv_mgr_session', JSON.stringify({id:'bob'}));
   });
   await p.reload();
-  await p.getByText(/1234 5678/).waitFor();
+  await p.getByText(/Введи PIN/).waitFor();
   assert.equal(await p.evaluate(() => localStorage.length), 0);
   assert.equal(await p.evaluate(() => window.readAttempts), 0);
+});
+
+test('Привязка PIN открывает только тестовый график', async t => {
+  const p = await open(t,false,{pending:true});
+  const {view} = await import('../server/pilot-data.mjs');
+  const roster = [{id:'demo',active:true,name:'Тест'}];
+  const pilot = view({roster,demo:{}},'demo',Date.now());
+  const profiles = [require('node:crypto').createHash('sha256').update('employee:demo').digest('hex')];
+  await p.route('**/telegram/bind',route=>{
+    assert.equal(route.request().postDataJSON().initData,'signed-test');
+    return route.fulfill({headers:{'Access-Control-Allow-Origin':'https://app.test'},json:{pilot,profiles,session:'mock'}});
+  });
+  await p.getByLabel('PIN',{exact:true}).fill('81746293');
+  await p.click('#access-actions button');
+  await login(p);
+  await p.getByText(/Тестовый график/).waitFor();
+  assert.equal(await p.evaluate(()=>window.readAttempts),0);
+  assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(localStorage)),/81746293|mock/);
 });

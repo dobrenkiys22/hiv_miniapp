@@ -1,0 +1,38 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+test('Локальная форма защищена от стороннего POST и сохраняет только хеши',async t=>{
+  const {launch,changes}=await import('../tools/pilot-admin.mjs');
+  const doc={updateTime:'v1',fields:{roster:{stringValue:'[]'},links:{stringValue:'{}'}}};
+  let saved;
+  const {server,url}=await launch(async change=>change?(saved=change):doc);
+  t.after(()=>server.close());
+  assert.match(await (await fetch(url)).text(),/Тестовые сотрудники/);
+  const body=new URLSearchParams({version:'v1',name0:'Один',name1:'Два',pin0:'91028476',pin1:'91028476',active0:'on',active1:'on'});
+  const post=origin=>fetch(url,{method:'POST',headers:{origin},body});
+  assert.equal((await post('https://example.org')).status,403);
+  const origin=new URL(url).origin;
+  assert.equal((await post(origin)).status,409);
+  assert.equal(saved,undefined);
+  body.set('pin1','08172635');
+  assert.equal((await post(origin)).status,200);
+  assert.doesNotMatch(JSON.stringify(saved),/91028476|08172635/);
+  const [a,b]=JSON.parse(saved.fields.roster.stringValue);
+  saved.fields.links.stringValue=JSON.stringify({one:{id:a.id},two:{id:b.id}});
+  body.set('pin0','09284163');body.set('pin1','');
+  assert.deepEqual(JSON.parse((await changes(saved,body)).fields.links.stringValue),{two:{id:b.id}});
+});
+test('Сохранение в Chrome с настоящей HTML-формой',async t=>{
+  const {launch}=await import('../tools/pilot-admin.mjs');
+  const doc={updateTime:'v1',fields:{roster:{stringValue:'[]'},links:{stringValue:'{}'}}};
+  const {server,url}=await launch(async change=>change||doc);
+  t.after(()=>server.close());
+  const browser=await require('playwright-core').chromium.launch({channel:'chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  page.setDefaultTimeout(8000);
+  await page.goto(url);
+  await page.fill('[name=pin0]','74380912');
+  await page.fill('[name=pin1]','76423091');
+  await page.click('button');
+  await page.getByText('Карточки сохранены').waitFor();
+});

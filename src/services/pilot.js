@@ -1,0 +1,88 @@
+import { usePilot } from './firebase.js';
+
+// This adapter only exposes the signed-in test workspace. Never fall back to Firestore.
+export function startPilot({pilot, session}) {
+  if (!session || !pilot.self) throw Error('Invalid session');
+  const listeners = new Set();
+  const notice = document.createElement('div');
+  notice.className = 's-label';
+  notice.textContent = 'Тестовый график · отдельно от ресторана';
+  document.getElementById('app-screen').prepend(notice);
+  document.getElementById('anon-card').style.display = 'none';
+  let queue = Promise.resolve();
+  function send(command) {
+    const period = pilot.config.key;
+    const task = queue.then(async () => {
+      if (!session) throw Error('Expired');
+      const response = await fetch('https://hiv-miniapp-api.onrender.com/pilot/action', {
+        method:'POST', credentials:'omit', referrerPolicy:'no-referrer', redirect:'error',
+        signal:AbortSignal.timeout(30000), body:JSON.stringify({session, command:{...command,period}})
+      });
+      if (!response.ok) throw Error('Unavailable');
+      const data = await response.json();
+      if (data.error === 'denied' || (data.pilot && data.pilot.config.key !== period)) {
+        session = null;
+        clearInterval(timer);
+        document.body.textContent = 'Сеанс завершён. Открой приложение заново через Telegram.';
+        throw Error('Expired');
+      }
+      if (!data.pilot) throw Error('Conflict');
+      pilot = data.pilot;
+      for (const update of listeners) update();
+      notice.textContent = 'Тестовый график · отдельно от ресторана';
+    });
+    queue = task.catch(() => { notice.textContent = 'Не удалось обновить тестовый график'; });
+    return task;
+  }
+  function rows(name) {
+    switch (name) {
+      case 'config': return {main:pilot.config};
+      case 'employees': return Object.fromEntries(pilot.employees.map(e=>[e.id,e]));
+      case 'schedules': return {[pilot.config.key]:{cells:pilot.cells,managers:{}}};
+      case 'swapRequests': return Object.fromEntries(pilot.requests.map(r=>[r.id,r]));
+      case 'wishes': return pilot.wish ? {[pilot.config.key+'_'+pilot.self]:pilot.wish} : {};
+      default: return {};
+    }
+  }
+  function collection(name,id) {
+    const doc = (key,row) => ({id:key,exists:!!row,data:()=>structuredClone(row)});
+    function snapshot() {
+      const values = rows(name);
+      if (id) return doc(id,values[id]);
+      const docs = Object.entries(values).map(([k,v])=>doc(k,v));
+      return {docs,empty:!docs.length,forEach:fn=>docs.forEach(fn)};
+    }
+    return {
+      doc:key=>collection(name,key),
+      where(){return this;}, orderBy(){return this;}, limit(){return this;},
+      get:async()=>snapshot(),
+      onSnapshot(fn) {
+        let last;
+        const update = () => {
+          const key = JSON.stringify(rows(name));
+          if (key !== last) { last = key; fn(snapshot()); }
+        };
+        listeners.add(update);
+        queueMicrotask(update);
+        return ()=>listeners.delete(update);
+      },
+      async set(wish) {
+        if (name !== 'wishes') throw Error('Read only');
+        await send({action:'wish',wish});
+      },
+      async add(value) {
+        if (name !== 'swapRequests') throw Error('Read only');
+        await send({action:value.type,day:value.day,to:value.toEmployeeId});
+      }
+    };
+  }
+  usePilot({collection,isPilot:true,async reply(id,action) {
+    try { await send({id,action}); }
+    catch { if (session) alert('Проверь соединение и актуальность заявки.'); }
+  }});
+  const refresh = () => {
+    if (!document.hidden && session) send({action:'read'}).catch(()=>{});
+  };
+  const timer = setInterval(refresh,20000);
+  document.addEventListener('visibilitychange',refresh);
+}

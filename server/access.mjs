@@ -1,11 +1,72 @@
-import { createHash, createHmac } from 'node:crypto';
+import {createHash, createHmac, randomBytes, timingSafeEqual} from 'node:crypto';
+import {validPin,matchesPin} from './pin.mjs';
+import {view, mutate} from './pilot-data.mjs';
 
-const approved = Object.freeze({});
-
-export function resolveAccess(id, token, grants = approved) {
-  const code = createHmac('sha256', token).update('hiv:pair:v1:' + id)
-    .digest('hex').slice(0, 24).toUpperCase();
-  const key = createHash('sha256').update(code).digest('hex');
-  const profiles = grants[key];
-  return profiles?.length ? { profiles } : { code };
+const deny = {error:'denied'};
+export function accessService(store, secret, clock=Date.now) {
+  if (typeof secret !== 'string'||secret.length<32) throw Error('Missing signing key');
+  const mac = text=>createHmac('sha256',secret).update(text).digest('hex');
+  function session(key,link,now) {
+    const payload=Buffer.from(JSON.stringify({key,nonce:link.nonce,until:now+3600000})).toString('base64url');
+    return payload+'.'+mac('session:'+payload);
+  }
+  function verify(ticket,now) {
+    if(typeof ticket!=='string'||ticket.length>1024)return null;
+    const [payload,sig,extra]=ticket.split('.');
+    if(extra!==undefined||!/^[a-f0-9]{64}$/.test(sig||'')||
+       !timingSafeEqual(Buffer.from(mac('session:'+payload)),Buffer.from(sig)))return null;
+    const value=JSON.parse(Buffer.from(payload,'base64url').toString());
+    return value.until>now?value:null;
+  }
+  const active=(state,link)=>link&&state.roster.find(a=>a.id===link.id&&a.active===true);
+  const grant=(s,key,now)=>{
+    const link=s.links[key];
+    return {profiles:[createHash('sha256').update('employee:'+link.id).digest('hex')],
+      session:session(key,link,now),pilot:view(s,link.id,now)};
+  };
+  async function access(id,pin) {
+    const key=mac('tg:'+id);
+    for(let i=0;i<5;i++){
+      const s=await store.read(),now=clock();
+      if(s.links[key]) return active(s,s.links[key])?grant(s,key,now):deny;
+      if(pin===undefined)return {pending:true};
+      if(!validPin(pin))return deny;
+      for(const [k,v] of Object.entries(s.attempts))if(v.until<=now)delete s.attempts[k];
+      const counter=s.attempts[key]??={n:0,until:now+900000};
+      const total=s.attempts.global??={n:0,until:now+900000};
+      if(counter.n>=5||total.n>=60)return {error:'limited'};
+      counter.n++; total.n++;
+      // Persist the attempt before scrypt so parallel requests cannot evade the limit.
+      if(!await store.save(s))continue;
+      let match=null;
+      for(const account of s.roster)if(await matchesPin(pin,account)){
+        if(match)return deny;
+        match=account;
+      }
+      if(!match?.active)return deny;
+      for(let j=0;j<5;j++){
+        const fresh=await store.read();
+        if(fresh.links[key]||Object.values(fresh.links).some(v=>v.id===match.id))return deny;
+        if(!fresh.roster.some(a=>a.active&&a.id===match.id&&a.hash===match.hash))return deny;
+        fresh.links[key]={id:match.id,nonce:randomBytes(16).toString('hex')};
+        delete fresh.attempts[key];
+        if(await store.save(fresh))return grant(fresh,key,clock());
+      }
+      return {error:'retry'};
+    }
+    return {error:'retry'};
+  }
+  async function action(ticket,cmd) {
+    const identity=verify(ticket,clock());
+    if(!identity)return deny;
+    for(let i=0;i<5;i++){
+      const s=await store.read(), link=s.links[identity.key];
+      if(!active(s,link)||link.nonce!==identity.nonce)return deny;
+      if(cmd?.action==='read')return {pilot:view(s,link.id,clock())};
+      if(!cmd||!mutate(s,link.id,cmd,clock()))return {error:'conflict'};
+      if(await store.save(s))return {pilot:view(s,link.id,clock())};
+    }
+    return {error:'retry'};
+  }
+  return {access,action,probe:async()=>{await store.read();return true;}};
 }

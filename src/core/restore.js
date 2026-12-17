@@ -1,3 +1,4 @@
+import { startPilot } from '../services/pilot.js';
 import { checkLaunch } from '../services/telegram.js';
 import { EMPLOYEES, loadEmployeesFromFirebase, loadManagers } from '../services/employees.js';
 import { state } from './state.js';
@@ -32,18 +33,39 @@ export async function restoreSession(onAuthorized) {
     status.textContent = 'Сервер просыпается. Первый вход может занять около минуты.';
   }, 4500);
   try {
-    const result = await checkLaunch(raw);
+    let result = await checkLaunch(raw);
     clearTimeout(delay);
-    if (result.expired) {
-      status.textContent = 'Telegram не подтвердил вход. Закрой приложение и открой его заново через бота.';
+    if (result.pending) {
+      status.textContent = 'Введи PIN из 8 цифр. Карточка привяжется к этому Telegram.';
+      actions.innerHTML = '<form autocomplete="off"><input class="login-input" type="password" inputmode="numeric" pattern="[0-9]{8}" required maxlength="8" aria-label="PIN" placeholder="8 цифр"><button class="login-btn">Войти</button></form>';
+      const form = actions.firstElementChild;
+      result = await new Promise((resolve,reject) => {
+        form.onsubmit = async event => {
+          event.preventDefault();
+          const [field,button] = form.elements;
+          if (button.disabled) return;
+          button.disabled = true;
+          status.textContent = 'Проверяем PIN…';
+          try {
+            const request = checkLaunch(raw,field.value);
+            field.value = '';
+            const answer = await request;
+            if (answer.error === 'denied') {
+              status.textContent = 'Неверный PIN или карточка уже привязана.';
+              button.disabled = false;
+              field.focus();
+            } else resolve(answer);
+          } catch (e) { reject(e); }
+        };
+      });
+      actions.replaceChildren();
+    }
+    if (result.expired || result.error) {
+      status.textContent = result.expired ? 'Telegram не подтвердил вход. Закрой приложение и открой его заново через бота.'
+        : result.error === 'limited' ? 'Слишком много попыток. Повтори вход через 15 минут.' : 'Доступ закрыт. Обратись к руководителю.';
       return;
     }
-    if (result.code) {
-      status.textContent = 'Telegram подтверждён. Для привязки передай этот код владельцу приложения.';
-      document.getElementById('pair-code').textContent = result.code.match(/.{4}/g).join(' ');
-      retry();
-      return;
-    }
+    if (result.pilot) startPilot(result);
     status.textContent = 'Загружаем доступные профили…';
     const [available] = await Promise.all([loadEmployeesFromFirebase(), loadManagers()]);
     if (!available) throw Error('Database unavailable');

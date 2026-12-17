@@ -187,9 +187,12 @@ function renderStrictComments() {
       <input class="wish-strict-comment-inp" type="text" maxlength="80"
         placeholder="почему важен выходной…"
         value="${cur.replace(/"/g,'&quot;')}"
-        oninput="wSt.dayComments.set(${d}, this.value)">
+        data-day="${d}">
     </div>`;
   }).join('');
+  for (const field of list.querySelectorAll('[data-day]')) {
+    field.oninput = () => wSt.dayComments.set(Number(field.dataset.day),field.value);
+  }
 }
 
 // ── Список смен по дням ──

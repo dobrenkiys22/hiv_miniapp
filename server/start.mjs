@@ -1,11 +1,19 @@
-import { checkBot } from './telegram.mjs';
-import { createApp } from './app.mjs';
+import {checkBot} from './telegram.mjs';
+import {createApp} from './app.mjs';
+import {firestoreStore} from './registry.mjs';
+import {accessService} from './access.mjs';
 
-const token = process.env.TELEGRAM_BOT_TOKEN;
-let ready = false;
-createApp(() => ready ? token : null).listen(Number(process.env.PORT || 8080), '0.0.0.0');
-if (token) {
-  const refresh = async () => { ready = await checkBot(token); };
+const token=process.env.TELEGRAM_BOT_TOKEN;
+const config=JSON.parse(process.env.HIV_AUTH_STORE||'null');
+const service=config?accessService(firestoreStore(config),config.secret):null;
+let ready=false;
+createApp(()=>ready?token:null,service).listen(Number(process.env.PORT||8080),'0.0.0.0');
+if(token && service){
+  const refresh=async()=>{
+    try { ready=Boolean(await checkBot(token)&&await service.probe()); }
+    catch { ready=false; }
+    if(!ready) console.warn('Telegram or registry health check unavailable');
+  };
   await refresh();
-  setInterval(refresh, 300000).unref();
+  setInterval(refresh,300000).unref();
 }
