@@ -26,7 +26,9 @@ export async function book(store,sheets,identity,cmd,clock,grant){
   let target;
   try {target=await sheets.inspect(event,account.name);}
   catch{return {error:'unavailable'};}
-  if(target.matches>1||(!target.matches&&target.ambiguous))return {error:'ambiguous'};
+  const reviewed=initial.calendar.otherPeople?.[person]?.[event.id];
+  const resolved=target.conflicts?.length===1&&target.conflicts[0].hash===reviewed;
+  if(target.matches>1||(!target.matches&&target.ambiguous&&!resolved))return {error:'ambiguous'};
   if(retry&&!target.matches)return result(initial);
   // Reserve before the external write. A pending request may only be reconciled by reading.
   const ticket=randomUUID();

@@ -288,3 +288,33 @@ test('Live bookings require explicit permission and confirmation, no duplicate a
   assert.equal((await service.action(session,cmd)).pilot.events[0].myResponse,'booked');
   assert.equal(writes,1);
 });
+
+test('A reviewed namesake never exempts a different person, changed row, or exact duplicate',async()=>{
+  const {state}=fixture();
+  const id='tg-'+'b'.repeat(24);
+  const event={id,sortKey:'2099-12-21',sheetUrl:'https://docs.google.com/spreadsheets/d/example_sheet_12345/edit'};
+  state.calendar={events:{[id]:event}};
+  const person=state.roster[0];
+  Object.assign(person,{name:'Иван Петров',liveSheets:true});
+  const data={sheets:[{properties:{sheetId:12},merges:[{startRowIndex:0,endRowIndex:1,startColumnIndex:0,endColumnIndex:2}],
+    data:[{rowData:[{values:[{formattedValue:'21.12 Курс'}]},{values:[{formattedValue:'Петров С'},{formattedValue:'Трубная'}]}]}]}]};
+  const rows=data.sheets[0].data[0].rowData;
+  const inspect=()=>layout(data,event,'12',person.name);
+  const hash=inspect().conflicts[0].hash;
+  let writes=0;
+  const store={read:async()=>structuredClone(state),save:async s=>{Object.assign(state,s);return true;}};
+  const sheets={inspect,append:async()=>{writes++;rows.push({values:[{formattedValue:person.name},{formattedValue:'Трубная'}]});}};
+  const service=accessService(store,key,Date.now,sheets);
+  const {session}=await service.access(1,pins[0]);
+  const book=()=>service.action(session,{action:'book',id,name:person.name,sheetUrl:event.sheetUrl});
+  state.calendar.otherPeople={demo1:{[id]:hash}};
+  assert.equal((await book()).error,'ambiguous');
+  state.calendar.otherPeople.demo0={[id]:hash};
+  rows[1].values[0].formattedValue='Петров А';
+  assert.equal((await book()).error,'ambiguous');
+  rows[1].values[0].formattedValue='Петров С';
+  assert.equal((await book()).pilot.events[0].myResponse,'booked');
+  assert.equal(writes,1);
+  assert.equal(rows[1].values[0].formattedValue,'Петров С');
+  assert.equal(inspect().matches,1);
+});

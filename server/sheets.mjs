@@ -1,4 +1,4 @@
-import {sign} from 'node:crypto';
+import {createHash,sign} from 'node:crypto';
 import {sheetLink} from './registration.mjs';
 
 const root='https://sheets.googleapis.com/v4/spreadsheets/';
@@ -21,15 +21,21 @@ export function layout(data,event,gid,name=''){
     m.startColumnIndex===col&&m.endColumnIndex===col+2))throw Error('Unknown template');
   const branch=s=>['труба','трубная'].includes(s.trim().toLowerCase());
   let matches=0;
-  let ambiguous=false;
-  for(const row of rows.slice(1)){
+  const conflicts=[];
+  for(const [index,row] of rows.slice(1).entries()){
     const n=row.values?.[col]?.formattedValue||'';
     const b=row.values?.[col+1]?.formattedValue||'';
     if(!name||!branch(b)||!n.trim())continue;
     if(normalize(n)===normalize(name))matches++;
-    else if(normalize(n).split(' ').some(word=>normalize(name).split(' ').includes(word)))ambiguous=true;
+    else if(normalize(n).split(' ').some(word=>normalize(name).split(' ').includes(word))){
+      // A reviewed namesake is specific to this sheet, event, person, column and row contents.
+      const hash=createHash('sha256').update(JSON.stringify([
+        event.id,event.sheetUrl,event.sortKey,sheet.properties.sheetId,col,index+2,n,b,name
+      ])).digest('hex');
+      conflicts.push({row:index+2,hash});
+    }
   }
-  return {sheetId:sheet.properties.sheetId,col,matches,ambiguous};
+  return {sheetId:sheet.properties.sheetId,col,matches,ambiguous:conflicts.length>0,conflicts};
 }
 
 export function googleSheets(credentials,request=fetch){
