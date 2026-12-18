@@ -15,7 +15,6 @@ import { sheetCheck, showResponses, editSheet, checkAttendance, addEvent, toggle
 import { saveMgrVacInline, clearMgrVacInline, saveVacInline, clearVacInline, clearAllVacations } from './vacations.js';
 import { goAfterSuccess } from './employee-view.js';
 import { renderHistory, viewHistPeriod } from './history.js';
-import { sendShiftReminders } from './push.js';
 import { sendAnonReply } from './feedback.js';
 
 // Bridge for inline handlers in static and dynamically rendered markup.
@@ -75,7 +74,6 @@ Object.assign(window, {
   goAfterSuccess,
   renderHistory,
   viewHistPeriod,
-  sendShiftReminders,
   sendAnonReply
 });
 
@@ -87,16 +85,6 @@ document.addEventListener('keydown', ev => {
   if (/^\d$/.test(ev.key)) np(ev.key);
   else if (ev.key === 'Backspace') npDel();
 });
-
-/* ──────────────────────────────────────
-   PWA — SERVICE WORKER REGISTRATION
-   ────────────────────────────────────── */
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/OneSignalSDKWorker.js', { scope: '/' })
-      .catch(e => console.warn('SW reg failed:', e));
-  });
-}
 
 /* ──────────────────────────────────────
    START

@@ -1,7 +1,6 @@
 import { state } from './shared.js';
 import { loadMgr } from './dashboard.js';
 import { openEmpView } from './employee-view.js';
-import { subscribeEmployeePush } from './push.js';
 export { np, npDel, checkPin };
 
 /* ──────────────────────────────────────
@@ -42,7 +41,6 @@ async function checkPin() {
   if (emp) {
     state.isMgr = false; state.curUser = emp;
     openEmpView();
-    subscribeEmployeePush(emp); // Register for push notifications
     return;
   }
   // Wrong

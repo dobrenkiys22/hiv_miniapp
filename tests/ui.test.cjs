@@ -212,6 +212,20 @@ test('Смена: открытие рабочего дня и переход к 
   await p.waitForSelector('#swap-tab-give.active');
 });
 
+test('Настройки на телефоне скрывают очистку периода до раскрытия', async t => {
+  const p = await open(t, true);
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.waitForSelector('#screen-login');
+  await p.keyboard.type('3210');
+  await p.click('.np-btn.ok');
+  await p.getByRole('button', { name: 'Настройки', exact: true }).click();
+  const cleanup = p.getByRole('button', { name: 'Очистить расписание' });
+  assert.equal(await cleanup.isVisible(), false);
+  await p.click('.period-cleanup summary');
+  assert.equal(await cleanup.isVisible(), true);
+  assert.equal(await p.locator('#cfg-ckey, script[src*="onesignal"]').count(), 0);
+});
+
 test('Администратор: дополнительные вкладки и открытие редактора смены', async t => {
   const p = await open(t, true);
   await p.waitForSelector('#screen-login');

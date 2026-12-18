@@ -13,7 +13,6 @@ function renderAdmin() {
   document.getElementById('cfg-start').value    = state.appCfg.periodStart || 1;
   document.getElementById('cfg-end').value      = state.appCfg.periodEnd   || 15;
   document.getElementById('cfg-mpin').value     = state.appCfg.managerPin  || '';
-  document.getElementById('cfg-ckey').value     = state.appCfg.claudeApiKey || '';
   const dlEl = document.getElementById('cfg-deadline');
   if (dlEl) dlEl.value = state.appCfg.wishDeadline || '';
   // Pre-fill next period if exists

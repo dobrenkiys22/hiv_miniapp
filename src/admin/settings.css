@@ -30,7 +30,10 @@
 /* ───────────────────────────────────────────
    ADMIN TAB
    ─────────────────────────────────────────── */
-.admin-body { padding: 1.25rem; }
+.admin-body { padding: 1.25rem; max-width: 1080px; margin: auto; --t-ghost: #705e55; }
+.period-cleanup { border-top: 1px solid var(--b-mid); margin-top: 1rem; }
+.period-cleanup summary { cursor: pointer; color: var(--wine); font-size: 0.8rem; padding-top: 0.85rem; }
+.period-cleanup .btn-row { margin-top: 0.75rem; flex-wrap: wrap; }
 .adm-section {
   background: var(--panel);
   border: 1px solid var(--b-soft);
@@ -39,9 +42,8 @@
   margin-bottom: 1.1rem;
 }
 .adm-section h3 {
-  font-size: 0.68rem; font-weight: 700;
-  text-transform: uppercase; letter-spacing: 0.1em;
-  color: var(--gold);
+  font-size: 1rem; font-weight: 700;
+  color: var(--wine);
   margin-bottom: 1rem;
 }
 .adm-row { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; align-items: flex-end; }
