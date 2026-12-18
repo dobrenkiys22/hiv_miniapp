@@ -89,4 +89,18 @@ document.addEventListener('keydown', ev => {
 /* ──────────────────────────────────────
    START
    ────────────────────────────────────── */
+const themeButton = document.getElementById('theme-toggle');
+function applyTheme(dark) {
+  document.documentElement.classList.toggle('admin-dark', dark);
+  themeButton.setAttribute('aria-pressed', String(dark));
+}
+let dark = false;
+try { dark = localStorage.getItem('hiv.admin.dark') === 'true'; } catch {}
+applyTheme(dark);
+themeButton.addEventListener('click', () => {
+  dark = !dark;
+  applyTheme(dark);
+  try { localStorage.setItem('hiv.admin.dark', String(dark)); } catch {}
+});
+
 boot();

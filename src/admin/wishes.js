@@ -9,20 +9,65 @@ export { renderWishes, renderStatus, renderExceptions, filterExceptions, saveExc
 /* ──────────────────────────────────────
    WISHES
    ────────────────────────────────────── */
+const search = document.getElementById('wish-search');
+const role = document.getElementById('wish-role');
+search.addEventListener('input', renderWishes);
+role.addEventListener('change', renderWishes);
+
+function normalize(value) {
+  return String(value || '').toLowerCase().replaceAll('ё', 'е').trim();
+}
+
+function groupFor(employee, wish) {
+  const sub = normalize(employee?.sub || wish.sub || employee?.dept || wish.dept);
+  if (sub === 'про') return 'ПРО';
+  if (/^ранн?ер/.test(sub)) return 'Раннеры';
+  if (/^офи/.test(sub)) return 'Официанты';
+  return 'Без группы';
+}
+
 function renderWishes() {
   const body = document.getElementById('wishes-body');
-  if (!state.wishesArr.length) {
-    body.innerHTML = '<div class="wish-empty">Пожелания ещё не поступали</div>';
+  const words = normalize(search.value).split(/\s+/);
+  const groups = new Map(Array.from(role.options).slice(1).map(o => [o.value, []]));
+  let count = 0;
+  for (const w of state.wishesArr) {
+    const employee = state.employees.find(e => w.employeeId && e.id === w.employeeId)
+      || state.employees.find(e => e.name === w.name);
+    const group = groupFor(employee, w);
+    const name = normalize([employee?.name, w.name].join(' '));
+    if ((role.value && role.value !== group) || !words.every(word => name.includes(word))) continue;
+    groups.get(group).push({ w, employee });
+    count++;
+  }
+  document.getElementById('wish-count').textContent = count + ' из ' + state.wishesArr.length;
+  body.replaceChildren();
+  if (!count) {
+    const empty = document.createElement('div');
+    empty.className = 'wish-empty';
+    empty.textContent = state.wishesArr.length ? 'Ничего не найдено. Измените имя или группу.' : 'Пожелания ещё не поступали';
+    body.append(empty);
     return;
   }
   const mn = monthNum(state.appCfg.month);
   const yr = state.appCfg.year;
-  body.innerHTML = state.wishesArr.map(w => {
-    const offT   = (w.offDays||[]).map(d => {
+  for (const [group, entries] of groups) {
+    if (!entries.length) continue;
+    const section = document.createElement('section');
+    const heading = document.createElement('h3');
+    heading.textContent = group + ' · ' + entries.length;
+    section.append(heading);
+    for (const { w, employee } of entries) section.append(wishCard(w, employee, yr, mn));
+    body.append(section);
+  }
+}
+
+function wishCard(w, employee, yr, mn) {
+    const offT   = (w.offDays||[]).map(Number).map(d => {
       const dw = WNDS[new Date(yr,mn-1,d).getDay()];
       return `<span class="wd-tag wd-off">${d} ${dw}</span>`;
     }).join('');
-    const strT   = (w.strictDays||[]).map(d => {
+    const strT   = (w.strictDays||[]).map(Number).map(d => {
       const dw = WNDS[new Date(yr,mn-1,d).getDay()];
       return `<span class="wd-tag wd-strict">${d} ${dw} !</span>`;
     }).join('');
@@ -35,23 +80,23 @@ function renderWishes() {
     const time   = w.submittedAt
       ? new Date(w.submittedAt).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
       : '';
-    // Manager note for this employee
-    const empRec = state.employees.find(e=>e.name===w.name || e.id===w.employeeId);
-    const mgrNote = empRec?.managerNote || '';
-    return `<div class="wish-card">
-      <div class="wc-head">
-        <div>
-          <div class="wc-name">${w.name}</div>
-          <div class="wc-meta">${w.sub||w.dept}</div>
-        </div>
-        <div class="wc-time">${time}</div>
-      </div>
-      ${(offT||strT) ? `<div class="wc-days">${offT}${strT}</div>` : ''}
-      ${dayShiftInfo ? `<div class="wc-shifts">Смены: ${dayShiftInfo}</div>` : shInfo ? `<div class="wc-shifts">Смены: ${shInfo}</div>` : ''}
-      ${w.comment ? `<div class="wc-comment">"${w.comment}"</div>` : ''}
-      ${mgrNote ? `<div class="wc-mgr-note">📝 ${mgrNote}</div>` : ''}
-    </div>`;
-  }).join('');
+    const card = document.createElement('div');
+    card.className = 'wish-card';
+    function line(parent, className, value) {
+      const node = document.createElement('div');
+      node.className = className;
+      node.textContent = value;
+      parent.append(node);
+      return node;
+    }
+    const header = line(card, 'wc-head', '');
+    line(header, 'wc-name', employee?.name || w.name);
+    line(header, 'wc-time', time);
+    if (offT || strT) line(card, 'wc-days', '').innerHTML = offT + strT;
+    if (dayShiftInfo || shInfo) line(card, 'wc-shifts', 'Смены: ' + (dayShiftInfo || shInfo));
+    if (w.comment) line(card, 'wc-comment', w.comment);
+    if (employee?.managerNote) line(card, 'wc-mgr-note', '📝 ' + employee.managerNote);
+    return card;
 }
 
 /* ──────────────────────────────────────

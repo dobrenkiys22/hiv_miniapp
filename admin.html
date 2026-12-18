@@ -238,6 +238,7 @@
       <button class="tab-btn" data-tab="events" onclick="switchTab('events')">События</button>
       <button class="tab-btn" data-tab="admin" onclick="switchTab('admin')">Настройки</button>
     </nav>
+    <button id="theme-toggle" aria-pressed="false">Тёмная тема</button>
   </div>
   <div class="mgr-body">
     <div class="mgr-main">
@@ -249,6 +250,17 @@
       </div>
       <!-- WISHES TAB -->
       <div class="tab-panel" id="tab-wishes">
+        <div class="wish-tools">
+          <input type="search" id="wish-search" aria-label="Поиск сотрудников" placeholder="Имя или фамилия">
+          <select id="wish-role" aria-label="Группа сотрудников">
+            <option value="">Все группы</option>
+            <option>ПРО</option>
+            <option>Официанты</option>
+            <option>Раннеры</option>
+            <option>Без группы</option>
+          </select>
+          <output id="wish-count"></output>
+        </div>
         <div class="wishes-body" id="wishes-body"></div>
       </div>
       <!-- FEEDBACK TAB -->

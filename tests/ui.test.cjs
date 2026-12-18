@@ -496,3 +496,35 @@ test('Разрешённая запись требует отдельного п
   assert.equal(sent[0].name,'Иван Тест');
   assert.equal(sent[0].sheetUrl,events[id].sheetUrl);
 });
+
+test('Пожелания: поиск, группы, общий комментарий и сохранение темы', async t => {
+  const p = await open(t, true);
+  await p.waitForSelector('#screen-login');
+  await p.keyboard.type('3210');
+  await p.click('.np-btn.ok');
+  await p.click('#theme-toggle');
+  await p.click('[data-tab="wishes"]');
+  await p.evaluate(async () => {
+    const { state } = await import('./src/admin/shared.js');
+    const { renderWishes } = await import('./src/admin/wishes.js');
+    state.wishesArr = [
+      { employeeId: 'alice', name: 'Алиса Тест', comment: 'Общий <текст>', strictDays: [2] },
+      { name: 'Пётр Тест', sub: 'ПРО' },
+      { name: 'Ира Тест', dept: 'Ранеры' },
+      { name: 'Архив' }
+    ];
+    renderWishes();
+  });
+  assert.deepEqual(await p.locator('#wishes-body h3').allTextContents(),
+    ['ПРО · 1', 'Официанты · 1', 'Раннеры · 1', 'Без группы · 1']);
+  assert.equal(await p.innerText('.wc-comment'), 'Общий <текст>');
+  await p.fill('#wish-search', 'тест ПЕТ');
+  assert.equal(await p.innerText('.wc-name'), 'Пётр Тест');
+  await p.selectOption('#wish-role', 'Раннеры');
+  assert.equal(await p.locator('.wish-card').count(), 0);
+  await p.fill('#wish-search', '');
+  assert.equal(await p.innerText('.wc-name'), 'Ира Тест');
+  await p.reload();
+  await p.waitForSelector('#screen-login');
+  assert.equal(await p.getAttribute('#theme-toggle', 'aria-pressed'), 'true');
+});

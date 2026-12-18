@@ -457,3 +457,50 @@
 #screen-employee .cnf-swatch.soft { background: rgba(200,50,70,0.5) !important; border-color: rgba(220,70,90,0.7) !important; }
 #screen-employee .cnf-swatch.hard { background: #7a2330 !important; border-color: #9c2f40 !important; }
 #screen-employee .cnf-lbl    { color: rgba(255,255,255,0.65) !important; }
+
+/* Manager controls */
+#theme-toggle, .wish-tools :is(input, select) {
+  border: 1px solid var(--b-warm);
+  background: var(--panel);
+  color: var(--t-main);
+  border-radius: var(--r-md);
+  padding: .6rem .8rem;
+  font-size: .8rem;
+}
+#theme-toggle { white-space: nowrap; flex-shrink: 0; }
+#theme-toggle::before { content: '☾ '; }
+#theme-toggle[aria-pressed=true] { background: var(--gold-dim); border-color: var(--gold); }
+#theme-toggle[aria-pressed=true]::before { content: '✓ '; }
+@media (max-width: 1280px) {
+  .mgr-head { height: auto; flex-wrap: wrap; padding: .5rem .75rem; gap: .4rem .75rem; }
+  .tab-btns { order: 1; flex-basis: 100%; }
+}
+.wish-tools {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .6rem;
+  position: sticky; top: 0; background: var(--canvas); z-index: 1;
+  padding: 1rem 1.25rem; border-bottom: 1px solid var(--b-mid);
+}
+.wish-tools input { flex: 1 1 14rem; min-width: 0; max-width: 26rem; }
+.wish-tools output { font-size: .78rem; color: var(--t-mid); }
+.wishes-body h3 { font-size: .95rem; margin-bottom: .75rem; color: var(--t-main); }
+.wishes-body section + section { margin-top: 1.6rem; }
+.wc-comment { color: var(--t-mid); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Dark surfaces, including shift editor and dialogs */
+.admin-dark {
+  color-scheme: dark;
+  --canvas: #161519; --panel: #222126; --panel-2: #2b292f; --panel-3: #36333b;
+  --t-main: #f9f4ed; --t-dark: #f9f4ed; --t-mid: #ddd4cf;
+  --t-soft: #d3cbca; --t-muted: #bcb2ae; --t-ghost: #b6abb0;
+  --b-soft: #38353c; --b-mid: #49454d; --b-warm: #615964;
+  --gold: #efc389; --wine: #a03952; --wine-light: #b34561;
+}
+.admin-dark .admin-body { --t-ghost: #b6abb0; }
+.admin-dark :is(.mgr-brand, .adm-section h3, .period-cleanup summary, .wd-strict, .wd-off, .btn-xs.red) { color: #ffabbc; }
+.admin-dark :is(.adm-f select option, .sub-sel option, .cnf-card) { background: var(--panel-2); }
+.admin-dark .sched-tbl :is(th,td) { border-color: var(--b-mid); }
+.admin-dark .vac-chip { color: #8ae5d8; }
+.admin-dark .tab-btn:hover:not(.active) { background: var(--panel-3); }
+.admin-dark .sched-tbl tr.grp-row td { color: #ffabbc !important; background: #39232c !important; }
+.admin-dark .sched-tbl th[style*="160,80,0"] { color: var(--gold) !important; }
+.admin-dark .cell:hover { background: var(--panel-3) !important; }
