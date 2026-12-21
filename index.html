@@ -475,19 +475,19 @@
             <label>Дата<input name="sortKey" id="mgr-ev-date" type="date" required></label>
             <label>Время (МСК)<input name="time" type="time" required></label>
           </div>
-          <label>Место<input name="place" maxlength="120" placeholder="Зал или адрес"></label>
-          <label>Описание<textarea name="desc" id="mgr-ev-desc" maxlength="600" rows="3" placeholder="Что будет и как подготовиться"></textarea></label>
+          <label>Место · необязательно<input name="place" maxlength="120" placeholder="Зал или адрес"></label>
+          <label>Описание · необязательно<textarea name="desc" id="mgr-ev-desc" maxlength="600" rows="3" placeholder="Что будет и как подготовиться"></textarea></label>
           <label>Запись<select name="mode"><option value="none">Без записи</option><option value="internal">Ответ в HiV</option><option value="sheet">Google Таблица</option></select></label>
           <label hidden>Ссылка на таблицу<input id="mgr-ev-link" name="sheetUrl" type="url" disabled placeholder="https://docs.google.com/spreadsheets/…"></label>
-          <p>Событие появится в общем календаре сотрудников.</p>
+          <p>Событие увидят все сотрудники.</p>
           <button type="submit" class="login-btn">Опубликовать</button>
         </form>
       </details>
       <div id="mgr-ev-status" role="status"></div>
     </div>
-    <div class="section" style="margin-top:1rem;">
+    <div class="section">
       <div class="s-label">Ближайшие события</div>
-      <div id="mgr-events-list" class="card" style="padding:0;"></div>
+      <div id="mgr-events-list"></div>
     </div>
   </div>
 

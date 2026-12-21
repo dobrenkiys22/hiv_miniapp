@@ -714,7 +714,9 @@ test('Менеджер входит по PIN, согласует заявку и
   const headers={'Access-Control-Allow-Origin':'https://app.test'};
   const pilot={work:true,manager:true,self:'m',managers:[{id:'m',name:'Тест'}],managerCells:{m:{days:{3:'У'}}},
     config:{year:2030,month:'август',periodStart:1,periodEnd:15,key:'2030_август_1-15'},
-    cells:{a:{days:{3:'В'}}},employees:[{id:'a',name:'Анна'}],events:[],
+    cells:{a:{days:{3:'В'}}},employees:[{id:'a',name:'Анна'}],events:[1,2,3].map(day=>({
+      id:'prior'+day,title:'Тренинг '+day,sortKey:'2030-08-0'+day,time:'10:00'
+    })),
     requests:[{id:'r',day:3,type:'give',fromEmployeeName:'Анна',toEmployeeName:'Борис',fromShift:'В'}]};
   const profiles=[require('node:crypto').createHash('sha256').update('manager:m').digest('hex')];
   await p.route('**/telegram/bind',route=>route.fulfill({headers,json:{pilot,profiles,session:'test'}}));
@@ -730,11 +732,24 @@ test('Менеджер входит по PIN, согласует заявку и
   await p.getByText('График обновлён',{exact:true}).waitFor();
   await p.click('#mgr-tab-bar button[onclick^="switchMgrTab(\'events\'"]');
   await p.click('#mgr-create summary');
+  for(const width of [320,375,390]){
+    await p.setViewportSize({width,height:640});
+    assert.ok(await p.locator('#mgr-event-form').evaluate(form=>{
+      const a=form.elements.sortKey.getBoundingClientRect(),b=form.elements.time.getBoundingClientRect();
+      return form.scrollWidth<=form.clientWidth && (a.right<=b.left||a.bottom<=b.top) && b.right<=form.getBoundingClientRect().right;
+    }));
+  }
   await p.fill('#mgr-ev-title','Планёрка');
   await p.fill('#mgr-ev-date','2030-08-03');
   await p.fill('#mgr-event-form [name=time]','15:00');
   await p.selectOption('#mgr-event-form [name=mode]','internal');
+  await p.locator('#mgr-event-form button').scrollIntoViewIfNeeded();
   await p.click('#mgr-event-form button');
   await p.locator('#mgr-events-list summary').filter({hasText:'Планёрка'}).waitFor();
+  await p.click('#mgr-tab-bar button:first-child');
+  const fourth=p.locator('#mgr-mini-events button').nth(3);
+  assert.match(await fourth.innerText(),/Планёрка/);
+  await fourth.click();
+  await p.locator('#mgr-events-list details[open]').filter({hasText:'Планёрка'}).waitFor();
   assert.equal(await p.evaluate(()=>window.readAttempts),0);
 });
