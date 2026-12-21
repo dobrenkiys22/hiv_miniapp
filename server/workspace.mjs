@@ -1,3 +1,4 @@
+import {changeTask,taskView} from './tasks.mjs';
 import {dutyManagers,publishEvent} from './manager.mjs';
 import {notify} from './notify.mjs';
 import {randomUUID} from 'node:crypto';
@@ -86,10 +87,11 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
     (r.status==='review'?reviewable(r):people.some(a=>eligible(r,a.id)&&!r.declined?.includes(a.id))));
   const pending=requests.filter(reviewable);
   const view=()=>({pilot:{work:true,self,config:cfg,wishConfig,employees:people,cells,nextCells,wish:saved,
+    tasks:people.filter(p=>manager||p.id===self).flatMap(p=>taskView(staff[p.id].tasks,manager?self:null,p.id,p.name)),
     events:eventView(s,self,now),birthdays:Object.values(s.calendar?.birthdays||{}),
     ...(manager?{manager:true,managers:managers.map(({id,name})=>({id,name})),
       managerCells:publicCells(schedule.data.managers||{},managers,cfg)}:{}),
-    notices:(s.work?.notices||[]).filter(n=>n.id===self&&n.until>now&&!n.requestId).slice(-5).map(n=>n.text),
+    notices:(s.work?.notices||[]).filter(n=>n.id===self&&n.until>now&&!n.requestId&&!n.kind).slice(-5).map(n=>n.text),
     staffedDays:Array.from({length:cfg.periodEnd-cfg.periodStart+1},(_,i)=>cfg.periodStart+i).filter(d=>duty(d).length),
     awaiting:manager?[]:pending.filter(r=>participants(r).includes(self)).map(r=>r.day),
     requests:manager?pending.filter(r=>duty(r.day).includes(self)):
@@ -97,7 +99,11 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
   if(cmd.action==='read')return view();
   if(cmd.period!==cfg.key)return conflict;
   const writes=[];
-  if(manager){
+  if(['assignTask','submitTask','confirmTask','returnTask'].includes(cmd.action)){
+    const write=await changeTask(store,s,account,people,cmd,now);
+    if(!write)return conflict;
+    writes.push(write);
+  }else if(manager){
     if(cmd.action==='createEvent'){
       if(!publishEvent(s,cmd.event,account,now))return conflict;
     }else{
@@ -155,6 +161,8 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
     if(!people.some(a=>eligible(r,a.id)))return conflict;
     requests.push(r);
     s.work={...s.work,requests};
+    const recipients=people.filter(p=>eligible(r,p.id)).map(p=>p.id);
+    notify(s,recipients,me.name+(other?' предлагает обмен':' отдаёт смену')+' · '+d+' '+cfg.month+' · '+r.fromShift+'. Открой график в HiV.',now,r.id,'offer');
   }else if(['accepted','declined'].includes(cmd.action)){
     const r=requests.find(r=>r.id===cmd.id&&r.status==='pending'&&eligible(r,self)&&!r.declined?.includes(self));
     if(!r)return conflict;
@@ -162,11 +170,16 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
       const ids=duty(r.day);
       if(!ids.length)return {error:'no_manager'};
       if(pending.some(x=>x.day===r.day&&participants(x).some(id=>id===self||id===r.fromEmployeeId)))return conflict;
+      s.work.notices=(s.work.notices||[]).filter(n=>n.requestId!==r.id);
       Object.assign(r,{status:'review',toEmployeeId:self,toEmployeeName:me.name,toShift:shift(self,r.day)});
       delete r.declined;
       notify(s,ids,r.day+' · '+cfg.month+' · '+r.fromEmployeeName+' ('+r.fromShift+') и '+me.name+
         ' ('+(r.type==='give'?'выходной':r.toShift)+'). Согласуй замену на главной странице HiV.',now,r.id);
-    }else if(r.type==='swap')s.work.requests=requests.filter(x=>x!==r);
+    }else if(r.type==='swap'){
+      s.work.requests=requests.filter(x=>x!==r);
+      s.work.notices=(s.work.notices||[]).filter(n=>n.requestId!==r.id);
+      notify(s,[r.fromEmployeeId],me.name+' отклонил(а) обмен на '+r.day+' '+cfg.month+'.',now);
+    }
     else (r.declined??=[]).push(self);
   }else return conflict;
   // A rejection also requires the manager to still be on duty at commit time.

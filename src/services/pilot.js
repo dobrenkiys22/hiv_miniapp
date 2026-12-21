@@ -54,7 +54,7 @@ export function startPilot({pilot, session}) {
       case 'events': return Object.fromEntries((pilot.events||[]).map(e=>[e.id,e]));
       case 'config': return {main:pilot.config};
       case 'managers': return Object.fromEntries((pilot.managers||[]).map(m=>[m.id,m]));
-      case 'employees': return Object.fromEntries(pilot.employees.map(e=>[e.id,e]));
+      case 'employees': return Object.fromEntries(pilot.employees.map(e=>[e.id,e.id===pilot.self?{...e,tasks:pilot.tasks||[]}:e]));
       case 'schedules': return {
         [pilot.config.key]:{cells:pilot.cells,managers:pilot.managerCells||{}},
         ...(pilot.nextCells ? {[pilot.config.nextPeriod.key]:{cells:pilot.nextCells}} : {})
@@ -98,6 +98,8 @@ export function startPilot({pilot, session}) {
     };
   }
   usePilot({isWork:pilot.work===true,get wishConfig(){return pilot.wishConfig;}, get birthdays(){return pilot.birthdays;},collection,isPilot:true,
+    get tasks(){return pilot.tasks||[];},
+    task:command=>send(command),
     createEvent:event=>send({action:'createEvent',event}),
     hasDutyManager:day=>!pilot.staffedDays||pilot.staffedDays.includes(day),
     get reviews(){return pilot.manager?pilot.requests:[];},

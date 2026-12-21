@@ -1,3 +1,4 @@
+import { changeCalendar } from './calendar.js';
 import { state } from './shared.js';
 import { buildPeriodKey } from './boot.js';
 import { toast } from './ui.js';
@@ -28,6 +29,7 @@ async function savePeriodCfg() {
   }
   try {
     await state.db.collection('config').doc('main').update(upd);
+    void changeCalendar({action:'checkNotices'}).catch(()=>{});
     Object.assign(state.appCfg, upd);
     buildPeriodKey();
     // Перезагружаем данные для нового периода через listeners

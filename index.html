@@ -349,8 +349,8 @@
         <span class="tb-label">События</span>
       </button>
       <button class="tb-item" id="tb-ach-btn" onclick="switchTab('ach', this)" style="display:none;">
-        <div class="tb-icon">🏅</div>
-        <span class="tb-label">Ачивки</span>
+        <div class="tb-icon">🎯</div>
+        <span class="tb-label">Задачи</span>
       </button>
       <button class="tb-item" style="display:none" data-aji-tab="game" onclick="switchTab('game', this)">
         <div class="tb-icon">🍷</div>
@@ -438,20 +438,21 @@
   <div class="tab-content" id="tab-mgr-tasks" style="display:none;">
     <div class="greeting-block"><div class="greeting-line">Задачи</div></div>
     <div class="section">
-      <div class="s-label">Выдать задачу сотруднику</div>
-      <div class="card" style="padding:1rem;">
-        <select id="mgr-task-emp" class="login-input" style="margin-bottom:0.75rem;background:#1a1a2e;color:#fff;font-size:0.85rem;">
-          <option value="">— выбери сотрудника —</option>
-        </select>
-        <input id="mgr-task-title" class="login-input" type="text" placeholder="Название задачи" maxlength="80" style="margin-bottom:0.5rem;font-size:0.85rem;">
-        <textarea id="mgr-task-desc" placeholder="Описание (необязательно)" maxlength="300" style="width:100%;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:10px;color:#fff;font-size:0.82rem;padding:0.65rem 0.8rem;resize:none;height:80px;box-sizing:border-box;margin-bottom:0.5rem;font-family:inherit;outline:none;"></textarea>
-        <input id="mgr-task-deadline" class="login-input" type="date" style="margin-bottom:0.75rem;font-size:0.85rem;color-scheme:dark;">
-        <button onclick="assignTask()" style="width:100%;background:#F54029;border:none;border-radius:12px;color:#fff;font-size:0.9rem;font-weight:700;padding:0.75rem;cursor:pointer;">Назначить задачу</button>
-        <div id="mgr-task-status" style="margin-top:0.5rem;font-size:0.8rem;color:rgba(255,255,255,0.5);text-align:center;"></div>
-      </div>
+      <details class="card" id="mgr-task-create">
+        <summary>Назначить задачу</summary>
+        <form id="mgr-task-form">
+          <label>Сотрудник<select required name="employeeId" id="mgr-task-emp"><option value="">Выбери сотрудника</option></select></label>
+          <label>Задача<input id="mgr-task-title" name="title" maxlength="80" required placeholder="Например, изучить новое меню"></label>
+          <label>Описание · необязательно<textarea id="mgr-task-desc" name="desc" maxlength="300" rows="3" placeholder="Что нужно сделать"></textarea></label>
+          <label>Дедлайн<input id="mgr-task-deadline" name="deadline" type="date" required></label>
+          <small>Срок включает выбранный день по Москве. Напомним в Telegram за неделю и за день в 18:00.</small>
+          <button type="submit">Назначить</button>
+        </form>
+      </details>
+      <div id="mgr-task-status" role="status"></div>
     </div>
-    <div class="section" style="margin-top:1rem;">
-      <div class="s-label">Мои выданные задачи</div>
+    <div class="section">
+      <div class="s-label">Мои задачи сотрудникам</div>
       <div id="mgr-tasks-list"></div>
     </div>
   </div>

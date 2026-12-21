@@ -1,0 +1,15 @@
+name: HiV notification check
+on:
+  schedule:
+    # 18:00 Moscow and a second wake-up if the free service was asleep.
+    - cron: '53 14 * * *'
+    - cron: '0,32 15 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Wake the existing API and verify readiness
+        run: curl --fail --silent --show-error --retry 4 --retry-delay 10 --max-time 100 https://hiv-miniapp-api.onrender.com/ready

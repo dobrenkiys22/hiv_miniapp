@@ -5,15 +5,16 @@ import { EMPLOYEES } from '../services/employees.js';
 import { state } from '../core/state.js';
 import { DAYS_RU, MONTHS_RU_GEN } from '../utils/months.js';
 import { loadMgrSchedule } from './schedule.js';
-import { renderMgrTasksTab } from './tasks.js';
+import { setupTasks, renderMgrTasksTab } from './tasks.js';
 import { setupEvents, renderMgrEventsTab, renderMgrMiniEvents } from './events.js';
 export { loginManager, doManagerLogout };
 
 function loginManager(mgr) {
   state.currentManager = mgr;
   setupEvents();
+  setupTasks();
   if(db.isWork){
-    const refresh=()=>{ renderReviews(); loadMgrSchedule(); renderMgrEventsTab(); };
+    const refresh=()=>{ renderReviews(); renderMgrTasksTab(); loadMgrSchedule(); renderMgrEventsTab(); };
     document.addEventListener('hiv-calendar',refresh);
     renderReviews();
   }

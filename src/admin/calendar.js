@@ -19,6 +19,7 @@ export async function changeCalendar(change={action:'read'}){
   }
   const data=await response.json();
   unlocked=true;
+  if(change.action==='checkNotices')return data;
   if(change.action==='sheetCheck')return data;
   if(change.action==='responses')return data.answers;
   if(change.action==='attendance')return data.entries;

@@ -50,6 +50,7 @@ export function workStorage(send){
       const r=await send(base+':commit',{method:'POST',body:JSON.stringify({writes})});
       if([409,412].includes(r.status))return false;
       if(!r.ok)throw Error('Commit unavailable');
+      if(changes.some(c=>c.path.startsWith('employees/')))until=0;
       return true;
     }
   };

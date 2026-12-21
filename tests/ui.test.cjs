@@ -667,13 +667,21 @@ test('Рабочий вход через Telegram показывает дека�
   const {pilot}=await workspace({staff:async()=>({alice:{name:'Алиса',dept:'Зал'}}),getDoc:async key=>docs[key]?{data:docs[key]}:null},
     {roster:[{id:'alice',work:true,active:true,previous}]},'alice',Date.UTC(2026,11,21,12));
   const profiles=[require('node:crypto').createHash('sha256').update('employee:alice').digest('hex')];
+  pilot.tasks=[{id:'one',employeeId:'alice',assignedBy:'Иван',deadline:'2026-12-22',title:'Меню',status:'active'}];
   await p.route('**/telegram/bind',route=>route.fulfill({headers:{'Access-Control-Allow-Origin':'https://app.test'},json:{pilot,profiles,session:'mock'}}));
+  await p.route('**/pilot/action',route=>{
+    if(route.request().postDataJSON().command.action==='submitTask')pilot.tasks[0].status='pending';
+    return route.fulfill({headers:{'Access-Control-Allow-Origin':'https://app.test'},json:{pilot}});
+  });
   await p.getByLabel('PIN',{exact:true}).fill('81746293');
   await p.click('#access-actions button');
   await p.waitForSelector('#aji-tour[open]');
   assert.equal(await p.innerText('#aji-progress'),'1 / 20');
   await p.click('#aji-close');
   assert.equal(await p.isVisible('#anon-card'),true);
+  await p.click('#tb-ach-btn');
+  await p.getByText('Отправить на проверку').click();
+  await p.waitForSelector('#tab-ach-content article[data-state=pending]');
   assert.equal(await p.getByText(/Тестовый график/).count(),0);
   await p.click('[data-aji-tab="sched"]');
   await p.waitForSelector('#my-strip-next .work');
@@ -723,6 +731,7 @@ test('Менеджер входит по PIN, согласует заявку и
   await p.route('**/pilot/action',route=>{
     const {command}=route.request().postDataJSON();
     if(command.action==='approve'&&command.id==='r')pilot.requests=[];
+    if(command.action==='assignTask')pilot.tasks=[{...command,employeeName:'Анна',id:'t',status:'active'}];
     if(command.action==='createEvent')pilot.events.push({...command.event,id:'meeting',date:command.event.sortKey});
     return route.fulfill({headers,json:{pilot}});
   });
@@ -730,6 +739,14 @@ test('Менеджер входит по PIN, согласует заявку и
   await p.click('#access-actions button');
   await p.click('#mgr-review-list button:last-child');
   await p.getByText('График обновлён',{exact:true}).waitFor();
+  await p.click('#mgr-tab-bar button:nth-child(3)');
+  await p.click('#mgr-task-create summary');
+  await p.selectOption('#mgr-task-emp','a');
+  await p.fill('#mgr-task-title','Сервировка');
+  assert.equal(await p.locator('#mgr-task-form').evaluate(f=>f.checkValidity()),false);
+  await p.fill('#mgr-task-deadline','2030-08-03');
+  await p.click('#mgr-task-form button');
+  await p.locator('#mgr-tasks-list article').filter({hasText:'03.08.2030'}).waitFor();
   await p.click('#mgr-tab-bar button[onclick^="switchMgrTab(\'events\'"]');
   await p.click('#mgr-create summary');
   for(const width of [320,375,390]){

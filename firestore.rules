@@ -47,7 +47,14 @@ service cloud.firestore {
       return d.name is string && d.name.size() > 0 && d.name.size() <= 120
         && d.get('vacationDays', []) is list && d.get('vacationDays', []).size() <= 31;
     }
+    // tasks is a list of assignments. Only the server and owner process task changes.
+    function validTaskUpdate() {
+      let d = request.resource.data;
+      return validPerson() && d.diff(resource.data).affectedKeys().hasOnly(['tasks'])
+        && d.tasks is list && d.tasks.size() <= 200;
+    }
     match /employees/{id} {
+      allow update: if isService() && validTaskUpdate();
       allow read: if isOwner() || isService();
       allow create, update: if isOwner() && validPerson() &&
         request.resource.data.keys().hasOnly(['name','dept','sub','order','pin','vacationDays','managerNote','maxOff','maxConsecutive','tasks','achievements','telegramId']);

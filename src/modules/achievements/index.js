@@ -1,3 +1,4 @@
+import { taskBoard } from './tasks.js';
 import { db } from '../../services/firebase.js';
 import { state } from '../../core/state.js';
 import { MANAGER_CHAT_ID } from '../../services/telegram.js';
@@ -13,6 +14,11 @@ function renderAchTab(employee) {
   const btn   = document.getElementById('tb-ach-btn');
   const cont  = document.getElementById('tab-ach-content');
 
+  if(db?.isWork){
+    btn.style.display='';
+    taskBoard(cont,db.tasks||[]);
+    return;
+  }
   // Только активные задания: не выполненные (нет doneAt)
   const activeTasks = tasks.filter(t => !t.doneAt);
 

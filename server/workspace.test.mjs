@@ -165,3 +165,88 @@ test('Событие публикует только менеджер, повт�
   assert.ok(!JSON.stringify((await act('m')).pilot).includes('личное'));
   assert.equal(Object.keys(s.calendar.events).length,1);
 });
+
+import {plan} from './reminders.mjs';
+test('Задачи изолированы по исполнителю и автору, проверка и возврат требуют правильного статуса',async()=>{
+  const {act,store,docs,s}=fixture();
+  const staff=await store.staff();
+  docs['employees/a']=staff.a;
+  const cmd={action:'assignTask',employeeId:'a',title:'Меню',deadline:'2026-12-28'};
+  for(const deadline of ['','2026-12-20','2027-02-29'])assert.ok((await act('m',{...cmd,deadline})).error);
+  assert.ok((await act('b',cmd)).error);
+  const [task]=(await act('m',cmd)).pilot.tasks;
+  assert.equal((await act('n')).pilot.tasks.length,0);
+  assert.equal((await act('b')).pilot.tasks.length,0);
+  assert.equal((await act('a')).pilot.tasks[0].title,'Меню');
+  assert.ok((await act('m',cmd)).error);
+  const submit={action:'submitTask',id:task.id};
+  const confirm={action:'confirmTask',employeeId:'a',id:task.id};
+  assert.ok((await act('m',confirm)).error);
+  assert.ok((await act('b',submit)).error);
+  assert.equal((await act('a',submit)).pilot.tasks[0].status,'pending');
+  assert.ok((await act('n',confirm)).error);
+  assert.equal((await act('m',{...confirm,action:'returnTask'})).pilot.tasks[0].status,'active');
+  await act('a',submit);
+  assert.equal((await act('m',confirm)).pilot.tasks[0].status,'done');
+  assert.deepEqual(s.work.notices.map(n=>n.id),['a','m','a','m','a']);
+});
+test('В 18 МСК напоминаем один раз за 7 и 1 день, пропускаем готовые и отправленные на проверку',async()=>{
+  const {s,store,docs}=fixture();
+  s.links={x:{id:'a',chatId:10},y:{id:'m',chatId:11}};
+  const staff=await store.staff();
+  staff.a.tasks=[{title:'Меню',deadline:'2026-12-28'},{title:'Зал',deadline:'2026-12-22'},
+    {title:'Готово',deadline:'2026-12-22',doneAt:'вчера'},{title:'Сдано',deadline:'2026-12-28',status:'pending'}];
+  docs['schedules/'+period].cells.a.days[22]='Д12';
+  docs['schedules/'+period].managers.m.days[22]='В';
+  const at=Date.UTC(2026,11,21,15);
+  await plan(store,s,at-60000);
+  assert.ok(!s.work.notices);
+  await plan(store,s,at);
+  const notes=s.work.notices;
+  assert.equal(notes.length,4);
+  assert.deepEqual(notes.filter(n=>n.kind==='shift').map(n=>n.id),['a','m']);
+  assert.match(notes.map(n=>n.text).join(' '),/7 дней/);
+  assert.equal(await plan(store,s,at+300000),false);
+  assert.equal(s.work.notices.length,4);
+  await plan(store,s,Date.UTC(2026,11,27,15));
+  assert.equal(s.work.notices.filter(n=>n.text.includes('Меню')).length,1);
+  assert.match(s.work.notices[0].text,/Завтра дедлайн/);
+});
+test('Смена на границе года, только новые события и переходы сбора',async()=>{
+  const {s,store,docs}=fixture();
+  s.links={x:{id:'a',chatId:10}};
+  const event={id:'old',sortKey:'2027-01-03',title:'Старое'};
+  s.calendar={events:{old:event}};
+  const at=Date.UTC(2026,11,31,15);
+  await plan(store,s,at-1);
+  docs['config/main'].wishDeadline='2027-01-01T10:00';
+  s.calendar.events.new={...event,id:'new',title:'Новое'};
+  await plan(store,s,at);
+  assert.deepEqual(s.work.notices.map(n=>n.kind),['events','wishes','shift']);
+  assert.doesNotMatch(s.work.notices[0].text,/Старое/);
+  await plan(store,s,Date.UTC(2027,0,1,7));
+  assert.match(s.work.notices.at(-1).text,/закрыт/);
+});
+test('Повторная доставка после сбоя не дублирует успех и исключает уже сданные задания',async()=>{
+  const {s,store,docs}=fixture();
+  let time=now;
+  const task={id:'a1',title:'Пример',status:'active'};
+  docs['employees/a']={tasks:[task]};
+  s.links={a:{id:'a',chatId:10}};
+  const notice={id:'a',until:now+86400000,text:'test'};
+  s.work={notices:[{...notice,key:'one'},{...notice,key:'two',kind:'reminder',taskId:'a1'}]};
+  let calls=0;
+  const send=delivery({...store,read:async()=>structuredClone(s),save:async v=>{Object.assign(s,v);return true;}},'mock',async()=>{
+    calls++;
+    return Response.json({ok:calls===1});
+  },()=>time);
+  await send();
+  await send();
+  assert.equal(calls,2);
+  task.status='pending';
+  time+=600000;
+  await send();
+  assert.equal(calls,2);
+  assert.equal(s.work.notices.length,1);
+  assert.equal(s.work.notices[0].sent,true);
+});

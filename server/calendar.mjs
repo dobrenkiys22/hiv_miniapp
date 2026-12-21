@@ -80,6 +80,7 @@ export function calendarService(store,config,clock=Date.now,sheets,authorize){
     },
     async admin({code,ownerToken,action,id,date,name,past,sheetUrl,key,employee,event}){
       if(authorize ? !(await authorize(ownerToken)) : !valid(code))return null;
+      if(action==='checkNotices'&&authorize)return {ok:true};
       if(action==='revokeManager'&&authorize&&typeof id==='string'){
         return update((c,s)=>{
           if(!s.roster.some(a=>a.role==='manager'&&a.id===id))return false;
