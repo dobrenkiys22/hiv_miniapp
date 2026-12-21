@@ -2,6 +2,7 @@ import { switchTab, switchSub } from '../../core/navigation.js';
 import { setSwapMode } from '../swaps/index.js';
 import { steps } from './steps.js';
 
+const gestures = ['wave', 'like', 'jump', 'heart'];
 const find = selector => document.querySelector(selector);
 const get = id => document.getElementById('aji-' + id);
 const visible = el => el && el.getClientRects().length && el.offsetHeight;
@@ -134,7 +135,7 @@ export function welcome(id) {
     get('progress').textContent = (step+1) + ' / ' + steps.length;
     get('next').textContent = last ? 'Готово' : 'Дальше';
     get('back').disabled = !step;
-    card.classList.toggle('applause', last);
+    card.dataset.gesture = last ? 'clap' : gestures[step % gestures.length];
     const face = card.querySelector('.aji-face');
     const before = face.offsetLeft;
     card.classList.toggle('reverse', !!(step%2));

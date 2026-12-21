@@ -549,6 +549,8 @@ test('Аджи проводит экскурсию, запоминает выб�
     const tab = i<4 ? 'home' : i<10 ? 'sched' : i<16 ? 'wishes' : i<19 ? 'events' : 'home';
     assert.equal(await p.getAttribute('#app-screen .tb-item.active', 'data-aji-tab'), tab);
     assert.equal(await p.innerText('#aji-progress'), (i+1)+' / 20');
+    const gesture = i === 19 ? 'clap' : ['wave', 'like', 'jump', 'heart'][i % 4];
+    assert.equal(await p.locator('#aji-bubble .aji-face').evaluate(e => getComputedStyle(e).animationName), 'aji-' + gesture);
     if (i===3) await assertFeedbackSpot(p, '#anon-card .anon-trigger');
     if (i===6) await p.waitForSelector('#swap-sheet-backdrop.open');
     if (i===7) await p.waitForSelector('#swap-tab-give.active');
@@ -570,6 +572,8 @@ test('Аджи проводит экскурсию, запоминает выб�
   await p.click('#aji-next');
   await p.click('#aji-back');
   assert.equal(await p.innerText('#aji-progress'), '1 / 20');
+  assert.equal(await p.getAttribute('#aji-bubble', 'data-gesture'), 'wave');
+  assert.equal(await p.locator('#aji-bubble .aji-face').evaluate(e => getComputedStyle(e).animationName), 'none');
   await p.click('#aji-close');
   assert.equal(await p.isVisible('#aji-tour'), false);
 });

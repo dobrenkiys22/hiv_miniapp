@@ -17,7 +17,14 @@
   border-radius:50%;
 }
 
-#aji-bubble.applause .aji-face { background-image:url(clap.jpg); }
+#aji-bubble[data-gesture="clap"] .aji-face { background-image:url(clap.jpg); background-position:50% 50%; }
+#aji-bubble:is([data-gesture="like"],[data-gesture="jump"],[data-gesture="heart"]) .aji-face {
+  background-image:url(gestures.jpg);
+  background-position:100% var(--row);
+}
+[data-gesture="like"] { --row:0%; }
+[data-gesture="jump"] { --row:50%; }
+[data-gesture="heart"] { --row:100%; }
 .aji-card.compact { background:none; padding:0; gap:0; margin-top:0; }
 .compact :is(strong,p,#aji-skip) { display:none; }
 .compact .aji-face { width:42px; }
@@ -28,7 +35,10 @@
 }
 @media (prefers-reduced-motion:no-preference) {
   .aji-face { animation:aji-wave 1.8s steps(1) 1; }
-  .applause .aji-face { animation:aji-clap .7s steps(1) 2; }
+  #aji-bubble[data-gesture="clap"] .aji-face { animation:aji-clap .7s steps(1) 3; }
+  [data-gesture="like"] .aji-face { animation:aji-like 2.4s steps(1) infinite; }
+  [data-gesture="jump"] .aji-face { animation:aji-jump 2s steps(1) infinite; }
+  [data-gesture="heart"] .aji-face { animation:aji-heart 2.6s steps(1) infinite; }
   #app-screen .tab-content { animation:aji-in .2s ease-out; }
   #app-screen :is(#sub-mine,#sub-next,#sub-all) { animation:aji-slide .24s ease-out; }
   #app-screen :is(.day-card,.ev-card) { animation:aji-in .24s ease-out backwards; }
@@ -93,9 +103,25 @@
 @media (prefers-reduced-motion:no-preference) {
   #aji-spot { transition:top .22s,left .22s,width .22s,height .22s; }
   #aji-bubble { transition:top .25s ease-out,left .25s ease-out; }
-  #aji-bubble:not(.applause) .aji-face { animation:aji-wave 2.8s steps(1) infinite; }
+  #aji-bubble[data-gesture="wave"] .aji-face { animation:aji-wave 2.8s steps(1) infinite; }
 }
 @media (max-height:460px) {
   #aji-bubble { width:calc(100% - 16px); padding:8px; }
   #aji-bubble .aji-face { width:48px; }
+}
+
+@keyframes aji-like {
+  0%,80% { background-position-x:0%; }
+  14%,72% { background-position-x:50%; }
+  22% { background-position-x:100%; }
+}
+@keyframes aji-jump {
+  0%,52% { background-position-x:0%; }
+  14%,44% { background-position-x:50%; }
+  22% { background-position-x:100%; }
+}
+@keyframes aji-heart {
+  0%,88% { background-position-x:0%; }
+  12%,43%,76% { background-position-x:50%; }
+  24%,52% { background-position-x:100%; }
 }
