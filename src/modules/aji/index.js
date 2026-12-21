@@ -49,6 +49,10 @@ export function welcome(id) {
       const control = find('#ev-modal-action .signup, #ev-modal-action .rsvp-section, #ev-modal-action a[href^="https://docs.google.com/"]');
       if (visible(control)) return control;
     }
+    if (selector === '#anon-card') {
+      const button = find('#anon-card .anon-trigger');
+      return visible(button) ? button : find('#anon-card').closest('.section').querySelector('.s-label');
+    }
     const selected = find(selector);
     if (visible(selected) && (!mode || preview)) return selected;
     if (tab === 'wishes') {
@@ -64,6 +68,9 @@ export function welcome(id) {
     const target = targetFor(tab, selector, mode);
     if (!target) return;
     let message = copy;
+    const feedback = selector === '#anon-card';
+    if (feedback && !target.matches('.anon-trigger'))
+      message = 'Здесь, внизу главной, можно будет анонимно написать менеджеру. В тестовом профиле отправка отключена.';
     if (tab === 'wishes' && visible(find('#wishes-closed')) && selector === '#wishes-period-title')
       message = 'Сейчас сбор закрыт. Пока ждём новый период, расскажу, как заполнить пожелания, когда откроется форма.';
     if (selector === '#my-strip .day-card.work' && !visible(find(selector)))
@@ -89,7 +96,10 @@ export function welcome(id) {
       const area = scroller.getBoundingClientRect();
       const rect = target.getBoundingClientRect();
       const height = Math.min(available, rect.height, area.height - 8);
-      if (rect.top < area.top || rect.top + height > area.bottom ||
+      if (feedback) {
+        // Keep the feedback button near the bottom, with the guide above it.
+        scroller.scrollTop += rect.bottom - area.bottom + 16;
+      } else if (rect.top < area.top || rect.top + height > area.bottom ||
           (rect.top < card.offsetHeight + gap + 10 && rect.top + height > available + 14)) {
         const offset = area.top + Math.min(16, Math.max(0, area.height-height));
         scroller.scrollTop += rect.top - offset;

@@ -314,6 +314,12 @@ test('Привязка PIN открывает только тестовый гр
   await p.click('#access-actions button');
   await login(p);
   await p.getByText(/Тестовый график/).waitFor();
+  await p.emulateMedia({ reducedMotion:'reduce' });
+  await p.click('#aji-start');
+  for (let i=0; i<3; i++) await p.click('#aji-next');
+  await assertFeedbackSpot(p, '#tab-home .section:last-child .s-label');
+  assert.match(await p.innerText('#aji-copy'), /отправка отключена/);
+  await p.click('#aji-close');
   assert.equal(await p.evaluate(()=>window.readAttempts),0);
   assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(localStorage)),/81746293|mock/);
 });
@@ -543,6 +549,7 @@ test('Аджи проводит экскурсию, запоминает выб�
     const tab = i<4 ? 'home' : i<10 ? 'sched' : i<16 ? 'wishes' : i<19 ? 'events' : 'home';
     assert.equal(await p.getAttribute('#app-screen .tb-item.active', 'data-aji-tab'), tab);
     assert.equal(await p.innerText('#aji-progress'), (i+1)+' / 20');
+    if (i===3) await assertFeedbackSpot(p, '#anon-card .anon-trigger');
     if (i===6) await p.waitForSelector('#swap-sheet-backdrop.open');
     if (i===7) await p.waitForSelector('#swap-tab-give.active');
     if (i===12) assert.match(await p.innerText('#aji-copy'), /каждому обязательному/);
@@ -581,3 +588,15 @@ test('Аджи объясняет закрытый сбор и не меняет
   assert.equal(await p.isVisible('#aji-tour'), false);
   assert.deepEqual(await p.evaluate(() => window.testData.wishes), {});
 });
+
+async function assertFeedbackSpot(p, selector) {
+  await p.waitForFunction(selector => {
+    const target = document.querySelector(selector).getBoundingClientRect();
+    const spot = document.querySelector('#aji-spot').getBoundingClientRect();
+    const home = document.querySelector('#tab-home').getBoundingClientRect();
+    const bubble = document.querySelector('#aji-bubble').getBoundingClientRect();
+    return target.height > 0 && target.bottom <= home.bottom &&
+      Math.abs(spot.top - target.top + 4) < 1 && spot.bottom >= target.bottom &&
+      bubble.bottom < spot.top;
+  }, selector);
+}
