@@ -37,25 +37,47 @@ export async function restoreSession(onAuthorized) {
     clearTimeout(delay);
     if (result.pending) {
       status.textContent = 'Введи PIN из 8 цифр. Карточка привяжется к этому Telegram.';
-      actions.innerHTML = '<form autocomplete="off"><input class="login-input" type="password" inputmode="numeric" pattern="[0-9]{8}" required maxlength="8" aria-label="PIN" placeholder="8 цифр"><button class="login-btn">Войти</button></form>';
+      actions.innerHTML = '<form novalidate autocomplete="off"><input class="login-input" type="password" inputmode="numeric" pattern="[0-9]{8}" required aria-label="PIN" placeholder="8 цифр"><button class="login-btn">Войти</button></form>';
       const form = actions.firstElementChild;
       result = await new Promise((resolve,reject) => {
         form.onsubmit = async event => {
           event.preventDefault();
-          const [field,button] = form.elements;
+          const field = form.querySelector('input');
+          const button = form.querySelector('button');
           if (button.disabled) return;
-          button.disabled = true;
+          const pin = field.value.replace(/\s/g,'');
+          if (!/^[0-9]{8}$/.test(pin)) {
+            status.textContent = 'Нужны ровно 8 цифр из нового PIN. Старый код больше не действует.';
+            field.focus();
+            return;
+          }
+          field.blur();
+          field.disabled = button.disabled = true;
+          button.textContent = 'Проверяем…';
+          const slow = setTimeout(() => {
+            status.textContent = 'Первый вход может занять около минуты. Повторно вводить PIN не нужно.';
+            button.textContent = 'Ждём ответ сервера…';
+          }, 5000);
           status.textContent = 'Проверяем PIN…';
           try {
-            const request = checkLaunch(raw,field.value);
+            const request = checkLaunch(raw,pin);
             field.value = '';
-            const answer = await request;
+            let answer;
+            try { answer = await request; }
+            catch (error) {
+              clearTimeout(slow);
+              status.textContent = 'Связь прервалась. Проверяем, сохранилась ли привязка…';
+              answer = await checkLaunch(raw);
+              if (answer.pending) throw error;
+            }
             if (answer.error === 'denied') {
               status.textContent = 'Неверный PIN или карточка уже привязана.';
-              button.disabled = false;
+              field.disabled = button.disabled = false;
+              button.textContent = 'Войти';
               field.focus();
             } else resolve(answer);
           } catch (e) { reject(e); }
+          finally { clearTimeout(slow); }
         };
       });
       actions.replaceChildren();

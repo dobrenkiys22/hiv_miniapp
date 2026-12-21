@@ -44,19 +44,19 @@ test('No key, invalid signature and valid signature return distinct status witho
 });
 
 import {accessService} from './access.mjs';
-import {makePin} from './pin.mjs';
+import {makePin,pinIndex} from './pin.mjs';
 import {firestoreStore} from './registry.mjs';
 
 const pins=['04938517','74190528'];
 const roster=await Promise.all(pins.map(async(pin,i)=>({id:'demo'+i,name:'Demo '+i,active:true,...await makePin(pin)})));
-function fixture(){
+function fixture(indexKey){
   let time=Date.now();
   const state={version:1,roster:structuredClone(roster),links:{},attempts:{},demo:{}};
   const store={read:async()=>structuredClone(state),save:async s=>{
     if(s.version!==state.version)return false;
     Object.assign(state,structuredClone(s),{version:s.version+1});return true;
   }};
-  const init=()=>accessService(store,key,()=>time);
+  const init=()=>accessService(store,key,()=>time,undefined,indexKey);
   return {state,init,service:init(),advance:n=>{time+=n;}};
 }
 test('Only a signed launch reaches the PIN binding handler',async t=>{
@@ -344,4 +344,22 @@ test('Slash dates in WELCOME announcement resolve to December tab and respect a 
   assert.ok(Object.values(events).every(e=>e.sheetUrl===result.sheetUrl&&e.manualSheet));
   const csv=',,,,\n,,,,\n,,20.12,,23.12,,25.12,,Не могу  ни в один из дней\n,,ФИО,Точка,ФИО,Точка,ФИО,Точка\n,,,,Сотрудник,Трубная,,,Другой,труба';
   assert.deepEqual(registrations(csv,events['2026-12-23']).map(r=>[r.row,r.declined]),[[5,false],[5,true]]);
+});
+
+test('PIN index filters candidates, never replaces verification and survives rotation',async()=>{
+  const {state,service}=fixture(key);
+  const index=pinIndex(key);
+  const [a,b]=state.roster;
+  a.lookup=index.create(a,pins[0]);
+  b.lookup=index.create(b,pins[0]); // incorrect hint must never grant access
+  assert.equal(index.candidate(a,pins[1]),false);
+  assert.equal(pinIndex(key+'rotated').candidate(a,pins[1]),true);
+  assert.equal(index.candidate({...a,hash:b.hash},pins[1]),true);
+  assert.equal(index.candidate({...a,lookup:null},pins[1]),true);
+  const result=await service.access('100',pins[0]);
+  assert.equal(result.pilot.self,a.id);
+  assert.ok(!JSON.stringify(result).includes(a.lookup.tag));
+  assert.equal((await service.access('101',pins[0])).error,'denied');
+  delete state.roster[1].lookup;
+  assert.equal((await service.access('101',pins[1])).pilot.self,b.id);
 });

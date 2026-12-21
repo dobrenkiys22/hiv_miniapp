@@ -1,11 +1,12 @@
 import {workspace} from './workspace.mjs';
 import {book} from './booking.mjs';
 import {createHash, createHmac, randomBytes, timingSafeEqual} from 'node:crypto';
-import {validPin,matchesPin} from './pin.mjs';
+import {validPin,matchesPin,pinIndex} from './pin.mjs';
 import {view, mutate} from './pilot-data.mjs';
 
 const deny = {error:'denied'};
-export function accessService(store, secret, clock=Date.now,sheets) {
+export function accessService(store, secret, clock=Date.now,sheets,indexKey) {
+  const index=pinIndex(indexKey);
   if (typeof secret !== 'string'||secret.length<32) throw Error('Missing signing key');
   const mac = text=>createHmac('sha256',secret).update(text).digest('hex');
   function session(key,link,now) {
@@ -45,7 +46,7 @@ export function accessService(store, secret, clock=Date.now,sheets) {
       // Persist the attempt before scrypt so parallel requests cannot evade the limit.
       if(!await store.save(s))continue;
       let match=null;
-      for(const account of s.roster)if(await matchesPin(pin,account)){
+      for(const account of s.roster)if((!index||index.candidate(account,pin)) && await matchesPin(pin,account)){
         if(match)return deny;
         match=account;
       }
@@ -76,8 +77,13 @@ export function accessService(store, secret, clock=Date.now,sheets) {
     }
     return {error:'retry'};
   }
+  let checkedIndex=false;
   async function probe() {
     const s = await store.read();
+    if(index && !checkedIndex){
+      console.info("PIN index ready",s.roster.filter(index.indexed).length);
+      checkedIndex=true;
+    }
     const employee = s.roster.find(a => a.active && a.work);
     if (!employee) return true;
     const grant = await workspace(store,s,employee.id,clock());

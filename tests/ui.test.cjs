@@ -660,3 +660,28 @@ test('Рабочий вход через Telegram показывает дека�
   assert.match(await p.innerText('#wishes-period-title'),/январь/);
   assert.equal(await p.evaluate(()=>window.readAttempts),0);
 });
+
+test('PIN explains invalid input and blocks repeated submissions while waiting',async t=>{
+  const p=await open(t,false,{pending:true});
+  let requests=0;
+  let release;
+  const wait=new Promise(resolve=>{release=resolve;});
+  await p.route('**/telegram/bind',async route=>{
+    requests++;
+    await wait;
+    await route.fulfill({headers:{'Access-Control-Allow-Origin':'https://app.test'},json:{error:'denied'}});
+  });
+  const field=p.getByLabel('PIN',{exact:true});
+  await field.fill('1234');
+  await p.click('#access-actions button');
+  await p.getByText(/ровно 8 цифр/).waitFor();
+  assert.equal(requests,0);
+  await field.fill('0123 4567');
+  await p.click('#access-actions button');
+  await p.getByText(/Ждём ответ сервера/).waitFor({timeout:9000});
+  assert.equal(await field.isDisabled(),true);
+  assert.equal(requests,1);
+  release();
+  await p.getByText(/Неверный PIN/).waitFor();
+  assert.equal(await field.isEnabled(),true);
+});
