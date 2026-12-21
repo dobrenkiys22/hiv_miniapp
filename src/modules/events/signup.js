@@ -10,7 +10,7 @@ export function showSignup(action, event) {
   const help=document.createElement('p');
   const person=state.currentEmployee;
   const name=person.fullName||person.name;
-  help.textContent=event.liveBooking?'После подтверждения имя и «Трубная» появятся в общей таблице сети. Причина отказа в таблицу не попадёт.':'Тест HiV · Место у организатора не бронируется. Для реальной записи заполни таблицу ниже.';
+  help.textContent=event.liveBooking?'После подтверждения имя и «Трубная» появятся в общей таблице сети. Причина отказа в таблицу не попадёт.':db.isWork?'Отметка в HiV не бронирует место. Для участия заполни таблицу организатора.':'Тест HiV · Место у организатора не бронируется. Для реальной записи заполни таблицу ниже.';
   if(event.manualSheet)help.textContent='В этой таблице есть строка итогов. Для записи открой лист ниже и следуй инструкции организатора.';
   const controls=document.createElement('div');
   const error=document.createElement('div');
@@ -53,7 +53,7 @@ export function showSignup(action, event) {
       return;
     }
     if(event.myResponse&&!(event.liveBooking&&event.myResponse==='coming')){
-      title.textContent=event.myResponse==='coming'?'Запись в тестовом HiV сохранена':'Ты отметил, что не сможешь прийти';
+      title.textContent=event.myResponse==='coming'?(db.isWork?'Ответ в HiV сохранён':'Запись в тестовом HiV сохранена'):'Ты отметил, что не сможешь прийти';
       button('Снять ответ в HiV',()=>save('clear'));
       return;
     }

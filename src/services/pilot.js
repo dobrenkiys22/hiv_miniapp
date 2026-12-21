@@ -6,8 +6,8 @@ export function startPilot({pilot, session}) {
   const listeners = new Set();
   const notice = document.createElement('div');
   notice.className = 's-label';
-  notice.textContent = 'Тестовый график · отдельно от ресторана';
   if (!pilot.work) {
+    notice.textContent = 'Тестовый график · отдельно от ресторана';
     document.getElementById('app-screen').prepend(notice);
     document.getElementById('anon-card').style.display = 'none';
   } else {
@@ -36,6 +36,7 @@ export function startPilot({pilot, session}) {
       document.dispatchEvent(new Event('hiv-calendar'));
       for (const update of listeners) update();
       if (pilot.work) notice.hidden = true;
+      else notice.textContent = 'Тестовый график · отдельно от ресторана';
     });
     queue = task.catch(() => { notice.hidden=false; notice.textContent = 'Не удалось обновить данные. Проверь соединение.'; });
     return task;
@@ -87,7 +88,7 @@ export function startPilot({pilot, session}) {
       }
     };
   }
-  usePilot({get wishConfig(){return pilot.wishConfig;}, get birthdays(){return pilot.birthdays;},collection,isPilot:true,
+  usePilot({isWork:pilot.work===true,get wishConfig(){return pilot.wishConfig;}, get birthdays(){return pilot.birthdays;},collection,isPilot:true,
     async book(event,name){
       await send({action:'book',id:event.id,sheetUrl:event.sheetUrl,name});
       return pilot.events.find(e=>e.id===event.id);

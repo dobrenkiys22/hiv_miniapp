@@ -1,3 +1,4 @@
+import {verifyOwner} from './owner.mjs';
 import {googleSheets} from './sheets.mjs';
 import {calendarService} from './calendar.mjs';
 import {checkBot} from './telegram.mjs';
@@ -9,7 +10,7 @@ const token=process.env.TELEGRAM_BOT_TOKEN;
 const config=JSON.parse(process.env.HIV_AUTH_STORE||'null');
 const store=config&&firestoreStore(config);
 const sheets=process.env.HIV_SHEETS_CREDENTIALS&&googleSheets(JSON.parse(process.env.HIV_SHEETS_CREDENTIALS));
-const calendar=config?.calendar&&calendarService(store,config.calendar,Date.now,sheets);
+const calendar=config?.calendar&&calendarService(store,config.calendar,Date.now,sheets,verifyOwner);
 const service=config?accessService(store,config.secret,Date.now,sheets):null;
 let ready=false;
 createApp(()=>ready?token:null,service,calendar).listen(Number(process.env.PORT||8080),'0.0.0.0');

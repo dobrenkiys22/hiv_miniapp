@@ -17,7 +17,7 @@ async function loadAdminEvents(background=false) {
     renderAdminEvents();
   } catch(e) {
     status.textContent=hasCalendarCode()?'Нет связи. Данные могут устареть. Нажми «Открыть календарь Telegram» для обновления.':
-      'Календарь закрыт. Запусти «ХиВ — календарь» на Mac, нажми «Открыть календарь Telegram» и вставь код через ⌘V.';
+      'Проверь вход через Google и подключение к интернету.';
   } finally { loading=false; }
 }
 function refresh(){
@@ -124,7 +124,7 @@ export async function editSheet(id){
   try{
     await changeCalendar({action:'sheet',id,sheetUrl});
     renderAdminEvents();
-  }catch{toast('Проверь ссылку на таблицу и код календаря');}
+  }catch{toast('Проверь ссылку на таблицу и вход через Google');}
 }
 
 export function matchStaff(name,employees){
@@ -140,7 +140,7 @@ export async function checkAttendance(id){
   box.textContent='Читаем таблицу…';
   let rows;
   try{rows=await changeCalendar({action:'attendance',id});}
-  catch{box.textContent='Не удалось прочитать лист. Проверь доступ, код календаря и заголовок с датой.';return;}
+  catch{box.textContent='Не удалось прочитать лист. Проверь доступ, вход через Google и заголовок с датой.';return;}
   if(!box.isConnected)return;
   const staff=[...state.employees].sort((a,b)=>a.name.localeCompare(b.name,'ru'));
   const line=(text,tag='div')=>{
@@ -217,5 +217,5 @@ export async function sheetCheck(id){
   try{
     const {column,manual}=await changeCalendar({action:'sheetCheck',id});
     box.textContent=manual?'Есть строка итогов. Запись через таблицу организатора.':'Google разрешает редактирование. Колонки '+(column+1)+' и '+(column+2)+'. Данные не изменены.';
-  }catch{box.textContent='Доступ или разметка листа не подтверждены. Проверь ссылку и код календаря.';}
+  }catch{box.textContent='Доступ или разметка листа не подтверждены. Проверь ссылку и вход через Google.';}
 }

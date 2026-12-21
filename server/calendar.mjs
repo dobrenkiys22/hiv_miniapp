@@ -39,7 +39,7 @@ export function parseEvents(text,stamp){
 function equal(a,b){
   return typeof a==='string'&&typeof b==='string'&&b.length>=24&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
 }
-export function calendarService(store,config,clock=Date.now,sheets){
+export function calendarService(store,config,clock=Date.now,sheets,authorize){
   const valid=code=>[0,1].some(n=>equal(code,createHmac('sha256',config.key).update(String(Math.floor(clock()/900000)-n)).digest('hex').slice(0,32)));
   async function update(change){
     for(let i=0;i<5;i++){
@@ -78,8 +78,8 @@ export function calendarService(store,config,clock=Date.now,sheets){
         return fresh.length>0;
       });
     },
-    async admin({code,action,id,date,name,past,sheetUrl,key,employee,event}){
-      if(!valid(code))return null;
+    async admin({code,ownerToken,action,id,date,name,past,sheetUrl,key,employee,event}){
+      if(authorize ? !(await authorize(ownerToken)) : !valid(code))return null;
       if(action==='responses')return ownerReport(await store.read(),id);
       if(action==='create'){
         const {title,sortKey,type,desc='',label='',date='',sheetUrl='',organizers=[]}=event||{};

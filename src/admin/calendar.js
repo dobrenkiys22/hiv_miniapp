@@ -1,23 +1,24 @@
-let code='';
-export const hasCalendarCode=()=>Boolean(code);
+let unlocked=false;
+export const hasCalendarCode=()=>unlocked;
 export function lockCalendar(){
-  code='';
+  unlocked=false;
   calendar={events:{},birthdays:{}};
   document.getElementById('events-admin-list')?.replaceChildren();
 }
 export let calendar={birthdays:{},events:{}};
 export async function changeCalendar(change={action:'read'}){
-  if(!code)code=prompt('На рабочем столе Mac открой «ХиВ — календарь», затем вставь временный код (⌘V).')?.trim();
-  if(!code)throw Error('Календарь закрыт');
+  const ownerToken=await firebase.auth().currentUser?.getIdToken();
+  if(!ownerToken)throw Error('Войди через Google');
   const response=await fetch('https://hiv-miniapp-api.onrender.com/calendar',{
     method:'POST',redirect:'error',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',
-    body:JSON.stringify({...change,code}),signal:AbortSignal.timeout(90000)
+    body:JSON.stringify({...change,ownerToken}),signal:AbortSignal.timeout(90000)
   });
   if(!response.ok){
     if(response.status===403)lockCalendar();
-    throw Error('Проверь код календаря и соединение');
+    throw Error('Проверь вход через Google и соединение');
   }
   const data=await response.json();
+  unlocked=true;
   if(change.action==='sheetCheck')return data;
   if(change.action==='responses')return data.answers;
   if(change.action==='attendance')return data.entries;

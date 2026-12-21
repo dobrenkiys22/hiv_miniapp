@@ -62,7 +62,7 @@ function fakeFirebase({ peer, request, denied, outside, guest, stranger }) {
   }
   window.twemoji = { parse() {} };
   const auth = {
-    currentUser: guest ? null : { uid:stranger?'other':'owner',emailVerified:true,providerData:[{providerId:'google.com'}] },
+    currentUser: guest ? null : { uid:stranger?'other':'owner',getIdToken:async()=> 'owner.test.session',emailVerified:true,providerData:[{providerId:'google.com'}] },
     onAuthStateChanged(fn) { queueMicrotask(() => fn(this.currentUser));return () => {}; }
   };
   window.firebase = { apps: [], initializeApp() {}, auth:()=>auth, firestore: () => ({ collection: ref }) };
@@ -93,6 +93,10 @@ async function open(t, admin = false, options = {}) {
       return route.fulfill({ status: options.status || 200,
         headers: { 'Access-Control-Allow-Origin': 'https://app.test' },
         json: options.pending ? {pending:true} : {profiles} });
+    }
+    if (admin && parsed.pathname==='/calendar') {
+      assert.equal(req.postDataJSON().ownerToken,'owner.test.session');
+      return route.fulfill({headers:{'Access-Control-Allow-Origin':'https://app.test'},json:{events:{},birthdays:{}}});
     }
     if (parsed.href.startsWith(base + 'src/')) {
       const path = parsed.href.slice(base.length).split('?')[0];
@@ -629,4 +633,30 @@ test('До подтверждения Google нет чтения данных, �
     assert.deepEqual(await p.evaluate(()=>Array.from(new Set(window.collectionsRead))),opts.guest ? [] : ['hivAccess']);
     assert.equal(await p.isVisible('#screen-manager'),false);
   }
+});
+
+test('Рабочий вход через Telegram показывает декабрь и январь, без прямого чтения Firestore',async t=>{
+  const p=await open(t,false,{pending:true});
+  await p.clock.setFixedTime(new Date('2026-12-21T12:00:00Z'));
+  const {workspace}=await import('../server/workspace.mjs');
+  const previous={year:2026,month:'Декабрь',periodStart:16,periodEnd:31};
+  const docs={'config/main':{year:2027,month:'январь',periodStart:1,periodEnd:15,wishDeadline:'2026-12-21T16:15'},
+    'schedules/2026_Декабрь_16-31':{cells:{alice:{days:{23:'У'}}}},
+    'schedules/2027_январь_1-15':{cells:{alice:{days:{2:'В'}}}}};
+  const {pilot}=await workspace({staff:async()=>({alice:{name:'Алиса',dept:'Зал'}}),getDoc:async key=>docs[key]?{data:docs[key]}:null},
+    {roster:[{id:'alice',work:true,active:true,previous}]},'alice',Date.UTC(2026,11,21,12));
+  const profiles=[require('node:crypto').createHash('sha256').update('employee:alice').digest('hex')];
+  await p.route('**/telegram/bind',route=>route.fulfill({headers:{'Access-Control-Allow-Origin':'https://app.test'},json:{pilot,profiles,session:'mock'}}));
+  await p.getByLabel('PIN',{exact:true}).fill('81746293');
+  await p.click('#access-actions button');
+  await login(p);
+  assert.equal(await p.isVisible('#anon-card'),true);
+  assert.equal(await p.getByText(/Тестовый график/).count(),0);
+  await p.click('[data-aji-tab="sched"]');
+  await p.waitForSelector('#my-strip-next .work');
+  assert.equal(await p.innerText('#my-strip .work .dc-num'),'23');
+  assert.equal(await p.innerText('#my-strip-next .work .dc-num'),'2');
+  await p.click('[data-aji-tab="wishes"]');
+  assert.match(await p.innerText('#wishes-period-title'),/январь/);
+  assert.equal(await p.evaluate(()=>window.readAttempts),0);
 });

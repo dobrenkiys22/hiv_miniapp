@@ -85,3 +85,17 @@ test('Рабочий PIN открывает реальный профиль и �
   assert.equal((await service.access('second',pin)).error,'denied');
   assert.equal((await service.action(grant.session,{action:'read'})).pilot.config.key,period);
 });
+
+import {verifyOwner} from './owner.mjs';
+import {calendarService} from './calendar.mjs';
+test('Для календаря сервер проверяет именно Google-сессию владельца',async()=>{
+  const check=token=>verifyOwner(token,async(url,options)=>{
+    assert.ok(url.endsWith('/hivAccess/owner'));
+    return options.headers.Authorization==='Bearer owner.test.session'
+      ? Response.json({fields:{uid:{stringValue:'owner'}}}) : new Response(null,{status:403});
+  });
+  const calendar=calendarService({read:async()=>({calendar:{events:{},birthdays:{}}})},{},Date.now,null,check);
+  assert.equal(await calendar.admin({action:'read',code:'old'}),null);
+  assert.equal(await calendar.admin({action:'read',ownerToken:'other.test.session'}),null);
+  assert.deepEqual((await calendar.admin({action:'read',ownerToken:'owner.test.session'})).events,{});
+});
