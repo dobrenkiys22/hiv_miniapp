@@ -1,3 +1,4 @@
+import { welcome } from '../modules/aji/index.js';
 import { exitProfile } from './session.js';
 export { loginEmployee, doLogout };
 import { state } from './state.js';
@@ -15,6 +16,7 @@ function loginEmployee(employee) {
   if (tb) tb.classList.remove('tb-hidden');
   const greet = document.getElementById('greeting-name');
   if (greet) greet.textContent = 'Привет, ' + employee.name + ' ❤️';
+  welcome(employee.id);
   // Реальная дата
   const now = new Date();
   const dateEl = document.getElementById('greeting-date');

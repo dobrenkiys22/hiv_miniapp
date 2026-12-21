@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="./src/modules/achievements/achievements.css">
 <link rel="stylesheet" href="./src/modules/schedule/schedule.css">
 <link rel="stylesheet" href="./src/styles/login.css">
+<link rel="stylesheet" href="./src/modules/aji/aji.css">
 </head>
 <body>
 
@@ -62,6 +63,18 @@
           <div class="greeting-sub" id="greeting-date"></div>
         </div>
         <button onclick="doLogout()" style="background:none;border:1px solid rgba(255,255,255,0.15);border-radius:10px;color:rgba(255,255,255,0.4);font-size:0.7rem;padding:0.35rem 0.65rem;cursor:pointer;margin-top:3px;white-space:nowrap;">Выйти</button>
+      </div>
+
+      <div id="aji-welcome" class="aji-card">
+        <span class="aji-face" aria-hidden="true"></span>
+        <div>
+          <strong>Гамарджоба! Я Аджи</strong>
+          <p>Показать, где смены, пожелания и тренинги?</p>
+          <div class="aji-actions">
+            <button id="aji-start">Показать</button>
+            <button id="aji-skip">Пропустить</button>
+          </div>
+        </div>
       </div>
 
       <div class="section">
@@ -297,21 +310,34 @@
     </div>
     <div class="swap-toast" id="swap-toast"></div>
 
+    <aside id="aji-tour" class="aji-card" hidden aria-label="Подсказки Аджи">
+      <span class="aji-face" aria-hidden="true"></span>
+      <div>
+        <div aria-live="polite" aria-atomic="true">
+          <strong id="aji-title"></strong>
+          <p id="aji-copy"></p>
+        </div>
+        <div class="aji-actions">
+          <button id="aji-next">Дальше</button>
+          <button id="aji-close">Закрыть</button>
+        </div>
+      </div>
+    </aside>
     <!-- TAB BAR -->
     <div class="tab-bar">
-      <button class="tb-item active" onclick="switchTab('home', this)">
+      <button class="tb-item active" data-aji-tab="home" onclick="switchTab('home', this)">
         <div class="tb-icon">🏠</div>
         <span class="tb-label">Главная</span>
       </button>
-      <button class="tb-item" onclick="switchTab('sched', this)">
+      <button class="tb-item" data-aji-tab="sched" onclick="switchTab('sched', this)">
         <div class="tb-icon">📅</div>
         <span class="tb-label">График</span>
       </button>
-      <button class="tb-item" onclick="switchTab('wishes', this)">
+      <button class="tb-item" data-aji-tab="wishes" onclick="switchTab('wishes', this)">
         <div class="tb-icon">📝</div>
         <span class="tb-label">Пожелания</span>
       </button>
-      <button class="tb-item" onclick="switchTab('events', this)">
+      <button class="tb-item" data-aji-tab="events" onclick="switchTab('events', this)">
         <div class="tb-icon">🗓️</div>
         <span class="tb-label">События</span>
       </button>
@@ -319,7 +345,7 @@
         <div class="tb-icon">🏅</div>
         <span class="tb-label">Ачивки</span>
       </button>
-      <button class="tb-item" onclick="switchTab('game', this)">
+      <button class="tb-item" data-aji-tab="game" onclick="switchTab('game', this)">
         <div class="tb-icon">🍷</div>
         <span class="tb-label">Игра</span>
       </button>

@@ -93,7 +93,7 @@ async function open(t, admin = false, options = {}) {
         errors.push('Missing: ' + path);
         return route.abort();
       }
-      return route.fulfill({ path, contentType: path.endsWith('.css') ? 'text/css' : 'application/javascript' });
+      return route.fulfill({ path, contentType: path.endsWith('.jpg') ? 'image/jpeg' : path.endsWith('.css') ? 'text/css' : 'application/javascript' });
     }
     if (req.url() === url && req.isNavigationRequest())
       return route.fulfill({ contentType: 'text/html', body: fs.readFileSync(file, 'utf8') });
@@ -527,4 +527,29 @@ test('Пожелания: поиск, группы, общий коммента�
   await p.reload();
   await p.waitForSelector('#screen-login');
   assert.equal(await p.getAttribute('#theme-toggle', 'aria-pressed'), 'true');
+});
+
+test('Аджи проводит экскурсию, запоминает выбор и даёт повторить подсказки', async t => {
+  const p = await open(t);
+  await login(p);
+  await p.waitForSelector('#aji-skip');
+  await p.setViewportSize({ width: 320, height: 568 });
+  await p.click('#aji-skip');
+  assert.equal(await p.isVisible('#aji-skip'), false);
+  await p.click('#aji-start');
+  for (const tab of ['sched','wishes','events','game','home']) {
+    await p.waitForSelector('#tab-' + tab);
+    assert.equal(await p.getAttribute('#app-screen .tb-item.active', 'data-aji-tab'), tab);
+    assert.ok(await p.locator('#aji-tour').evaluate(e => e.scrollWidth <= e.clientWidth));
+    await p.click('#aji-next');
+  }
+  assert.equal(await p.isVisible('#aji-tour'), false);
+  await p.reload();
+  await login(p);
+  assert.equal(await p.isVisible('#aji-skip'), false);
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await p.locator('#aji-welcome .aji-face').evaluate(e => getComputedStyle(e).animationName), 'none');
+  await p.click('#aji-start');
+  await p.click('[data-aji-tab="events"]');
+  assert.equal(await p.isVisible('#aji-tour'), false);
 });
