@@ -125,3 +125,19 @@
   12%,43%,76% { background-position-x:50%; }
   24%,52% { background-position-x:100%; }
 }
+
+.aji-practice {
+  position:absolute; top:var(--practice-top); left:50%; transform:translateX(-50%);
+  width:min(390px,calc(100% - 24px)); max-height:var(--practice-height); overflow:auto;
+  padding:12px; border-radius:14px; background:#151522; color:white;
+  font:14px/1.45 system-ui; text-align:center; overscroll-behavior:contain;
+}
+.aji-practice strong { color:#ffce86; }
+.aji-practice p { margin:8px 0; white-space:pre-line; }
+.aji-practice .wish-day-grid { gap:3px; padding:5px; }
+.aji-practice .wish-day-cell { min-width:0; padding:0; }
+.aji-practice .wish-qbtns { justify-content:center; padding:0; }
+.aji-practice [aria-pressed=true] { border-color:#ffce86; background:#693846; color:white; }
+.aji-practice .wish-strict-comment-row { margin-top:10px; white-space:nowrap; }
+.aji-practice :is(input,textarea) { min-width:0; font-size:16px; }
+.aji-practice .wish-submit-btn:disabled { background:#235847; opacity:1; }

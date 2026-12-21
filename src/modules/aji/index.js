@@ -1,3 +1,4 @@
+import { practice } from './practice.js';
 import { switchTab, switchSub } from '../../core/navigation.js';
 import { setSwapMode } from '../swaps/index.js';
 import { steps } from './steps.js';
@@ -14,6 +15,11 @@ export function welcome(id) {
   const card = get('bubble');
   const ring = get('spot');
   let step = 0, currentTab = 'home', frame, preview;
+  let demo;
+  function endPractice() {
+    demo?.remove();
+    demo = null;
+  }
   function compact() {
     get('welcome').classList.add('compact');
     start.textContent = 'Подсказки Аджи';
@@ -28,6 +34,7 @@ export function welcome(id) {
   function stop() {
     cancelAnimationFrame(frame);
     clearPreview();
+    endPractice();
     tour.close();
     if (currentTab === 'home') start.focus({preventScroll:true});
     else find('#app-screen .tb-item.active').focus({preventScroll:true});
@@ -66,14 +73,23 @@ export function welcome(id) {
   // Follow late content, rotation and the changing height of Telegram's webview.
   function position() {
     const [tab, selector, , copy, , mode] = steps[step];
-    const target = targetFor(tab, selector, mode);
+    if (tab === 'wishes' && visible(find('#wishes-closed'))) demo ??= practice(tour);
+    const target = demo ? demo.show(selector) : targetFor(tab, selector, mode);
     if (!target) return;
     let message = copy;
     const feedback = selector === '#anon-card';
     if (feedback && !target.matches('.anon-trigger'))
       message = 'Здесь, внизу главной, можно будет анонимно написать менеджеру. В тестовом профиле отправка отключена.';
-    if (tab === 'wishes' && visible(find('#wishes-closed')) && selector === '#wishes-period-title')
-      message = 'Сейчас сбор закрыт. Пока ждём новый период, расскажу, как заполнить пожелания, когда откроется форма.';
+    if (demo && selector === '#wishes-period-title')
+      message = 'Сейчас сбор закрыт. Давай потренируемся на примере июня! Я уже отметил пару дат. Менеджер этот пример не увидит.';
+    if (demo && selector === '#wishes-off-grid')
+      message = 'Попробуй нажать на свободную дату. Один раз — желательный выходной, второй — обязательный 🔒, третий — снять отметку.';
+    if (demo && selector === '#wishes-strict-cmt-wrap')
+      message = 'К каждому обязательному выходному добавь короткую причину. Попробуй написать свою, без личных подробностей.';
+    if (demo && selector === '.wish-qbtns')
+      message = 'Я выбрал утро. Попробуй поменять смены для всех рабочих дней. В настоящей форме можно поправить и отдельные даты.';
+    if (demo && selector === '#wishes-submit-btn')
+      message = 'Проверь даты и нажми учебную кнопку. При открытом сборе дождись статуса «Подано» — тогда менеджер увидит пожелания.';
     if (selector === '#my-strip .day-card.work' && !visible(find(selector)))
       message = 'Пока нет доступной смены для примера. Когда появится, нажми на свой рабочий день — увидишь два варианта.';
     if (selector === '#events-list .ev-card' && !visible(find(selector)))
@@ -93,6 +109,10 @@ export function welcome(id) {
     const h = tour.clientHeight, w = tour.clientWidth;
     const gap = 22;
     const available = Math.max(32, h - card.offsetHeight - gap - 28);
+    if (demo) {
+      target.style.setProperty('--practice-height',available+'px');
+      target.style.setProperty('--practice-top',Math.max(10,(available-target.offsetHeight)/2+10)+'px');
+    }
     if (scroller) {
       const area = scroller.getBoundingClientRect();
       const rect = target.getBoundingClientRect();
@@ -124,6 +144,7 @@ export function welcome(id) {
     const [tab, , title, , sub, mode] = steps[index];
     const last = index === steps.length-1;
     if (!mode || mode !== steps[step][5]) clearPreview();
+    if (tab !== 'wishes') endPractice();
     step = index;
     if (tab !== currentTab) {
       switchTab(tab, find('[data-aji-tab="' + tab + '"]'));
