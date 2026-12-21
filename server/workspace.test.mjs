@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {workspace} from './workspace.mjs';
+import {view} from './pilot-data.mjs';
+import {workStorage} from './work-storage.mjs';
+import {accessService} from './access.mjs';
+import {makePin} from './pin.mjs';
+
+const now=Date.UTC(2026,11,21),period='2026_Декабрь_16-31',jan='2027_январь_1-15';
+const previous={year:2026,month:'Декабрь',periodStart:16,periodEnd:31};
+function fixture(){
+  const staff={a:{name:'А',dept:'Зал',managerNote:'private'},b:{name:'Б',dept:'Зал'},c:{name:'С',dept:'Зал'},d:{name:'Д',dept:'Ранеры'}};
+  const roster=Object.keys(staff).map(id=>({active:true,id,work:true,previous,name:staff[id].name}));
+  roster.push({id:'demo',active:true,name:'Тест'});
+  const s={roster,demo:{},links:{},attempts:{}};
+  const docs={
+    'config/main':{month:'январь',year:2027,periodStart:1,periodEnd:15,wishDeadline:'2026-12-21T16:15'},
+    ['schedules/'+period]:{cells:{a:{days:{23:'У'},zones:{23:'бар'}},b:{days:{23:'В'}}}},
+    ['schedules/'+jan]:{cells:{a:{days:{1:'В'}}}}
+  };
+  const store={staff:async()=>staff,getDoc:async key=>docs[key]?{data:structuredClone(docs[key]),version:'1'}:null,
+    commitWork:async(_,changes)=>{for(const c of changes)docs[c.path]=c.data;return true;}};
+  const act=(id,cmd={action:'read'},date=now)=>workspace(store,s,id,date,{period,...cmd});
+  return {act,s,store,docs};
+}
+test('Рабочие и тестовые профили изолированы, смены переключаются по Москве',async()=>{
+  const {act,s}=fixture();
+  const dec=(await act('a')).pilot;
+  assert.equal(dec.config.key,period);
+  assert.equal(dec.nextCells.a.days[1],'В');
+  assert.equal(dec.employees.length,4);
+  assert.ok(!JSON.stringify(dec).includes('private'));
+  assert.equal((await act('demo')).error,'denied');
+  assert.deepEqual(view(s,'demo',now).employees.map(x=>x.id),['demo']);
+  assert.equal((await act('c',undefined,Date.UTC(2026,11,31,21))).pilot.config.key,jan);
+});
+test('Обмен доступен только получателю и переносит зону, отдача только свободным коллегам',async()=>{
+  const {act}=fixture();
+  const swap={action:'swap',day:23,to:'b'};
+  assert.equal((await act('a',{...swap,day:19})).error,'conflict');
+  await act('a',swap);
+  const {id}=(await act('b')).pilot.requests[0];
+  assert.equal((await act('c',{action:'accepted',id})).error,'conflict');
+  const result=await act('b',{action:'accepted',id});
+  assert.equal(result.pilot.cells.b.days[23],'У');
+  assert.equal(result.pilot.cells.b.zones[23],'бар');
+  assert.equal((await act('b',{action:'accepted',id})).error,'conflict');
+  await act('b',{action:'give',day:23});
+  assert.equal((await act('d')).pilot.requests.length,0);
+  const give=(await act('c')).pilot.requests[0];
+  const assigned=(await act('c',{action:'accepted',id:give.id})).pilot.cells;
+  assert.equal(assigned.c.days[23],'У');
+  assert.equal(assigned.b.days[23],undefined);
+});
+test('Пожелания принадлежат автору и закрываются по сроку. Анонимка не содержит автора',async()=>{
+  const {act,docs}=fixture();
+  const cmd={action:'wish',wish:{employeeId:'b',period:jan,offDays:[],strictDays:[2],dayComments:{2:'Экзамен'},dayShifts:{},comment:''}};
+  await act('a',cmd);
+  assert.equal(docs['wishes/'+jan+'_a'].employeeId,'a');
+  assert.equal((await act('b')).pilot.wish,null);
+  assert.equal((await act('a',cmd,Date.UTC(2026,11,21,13,16))).error,'conflict');
+  await act('a',{action:'feedback',text:'Тест'});
+  assert.deepEqual(Object.keys(docs[Object.keys(docs).find(k=>k.startsWith('anonymousFeedback/'))]).sort(),['replied','submittedAt','text']);
+});
+test('Запись обмена использует версии обоих документов',async()=>{
+  const store=workStorage(async(url,request)=>{
+    assert.ok(url.endsWith(':commit'));
+    const {writes}=JSON.parse(request.body);
+    assert.deepEqual(writes.map(x=>x.currentDocument.updateTime),['r1','s1']);
+    assert.deepEqual(writes.map(x=>x.updateMask.fieldPaths),[['demo'],['cells']]);
+    return new Response(null,{status:409});
+  });
+  assert.equal(await store.commitWork({version:'r1',demo:{}},[{path:'schedules/'+period,version:'s1',mask:['cells'],data:{cells:{}}}]),false);
+});
+test('Рабочий PIN открывает реальный профиль и не переносится на второй Telegram',async()=>{
+  const {s,store}=fixture();
+  s.roster=s.roster.slice(0,1);
+  const pin='57849301';
+  Object.assign(s.roster[0],await makePin(pin));
+  store.read=async()=>structuredClone(s);
+  store.save=async fresh=>{Object.assign(s,structuredClone(fresh));return true;};
+  const service=accessService(store,'x'.repeat(40),()=>now);
+  const grant=await service.access('first',pin);
+  assert.equal(grant.pilot.work,true);
+  assert.equal((await service.access('second',pin)).error,'denied');
+  assert.equal((await service.action(grant.session,{action:'read'})).pilot.config.key,period);
+});

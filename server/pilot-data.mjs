@@ -11,7 +11,7 @@ export function demoPeriod(now) {
 }
 
 function rows(s) {
-  return s.roster.filter(x=>x.active).map(x=>({id:x.id,name:x.name,dept:'Зал',sub:'Офики',vacationDays:[]}));
+  return s.roster.filter(x=>x.active&&!x.work).map(x=>({id:x.id,name:x.name,dept:'Зал',sub:'Офики',vacationDays:[]}));
 }
 function cells(s, cfg) {
   const result={};
@@ -33,9 +33,9 @@ export function view(s,self,now) {
     wish:s.demo.wishes?.[self]||null};
 }
 
-function validWish(w,config) {
+export function validWish(w,config) {
   const day=d=>Number.isInteger(d)&&d>=config.periodStart&&d<=config.periodEnd;
-  const validDays=a=>Array.isArray(a)&&a.length<=16&&a.every(day)&&new Set(a).size===a.length;
+  const validDays=a=>Array.isArray(a)&&a.length<=31&&a.every(day)&&new Set(a).size===a.length;
   const validMap=(map,test)=>map && typeof map==='object' && !Array.isArray(map) &&
     Object.entries(map).every(([k,v])=>String(+k)===k && day(+k)&&test(v));
   const text=t=>typeof t==='string' && t.length<=500 && !/[<>]/.test(t);

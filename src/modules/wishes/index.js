@@ -40,7 +40,7 @@ async function loadWishesTab() {
   try {
     const cfgSnap = await db.collection('config').doc('main').get();
     if (!cfgSnap.exists) { loadingEl.textContent = 'Период не настроен.'; return; }
-    const cfg = cfgSnap.data();
+    const cfg = db.wishConfig || cfgSnap.data();
     const { month, year, periodStart, periodEnd, wishDeadline } = cfg;
     const monthIdx = MONTHS_RU[month.toLowerCase()] ?? 8;
     const periodKey = `${year}_${month}_${periodStart}-${periodEnd}`;

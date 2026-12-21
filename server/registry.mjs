@@ -1,3 +1,4 @@
+import {workStorage} from './work-storage.mjs';
 const url = 'https://firestore.googleapis.com/v1/projects/scheduletrubnaya/databases/(default)/documents/hivAuth/registry';
 
 export function firestoreStore(credentials, request = fetch) {
@@ -23,15 +24,16 @@ export function firestoreStore(credentials, request = fetch) {
     return response;
   }
   return {
+    ...workStorage(send),
     async read() {
       const r = await send(url);
       if (!r.ok) throw Error('Registry unavailable');
       const {fields,updateTime} = await r.json();
       if (fields.owner.stringValue !== credentials.uid || !updateTime) throw Error('Invalid registry');
       const value = field => JSON.parse(fields[field].stringValue);
-      const {calendar,responses,...demo}=value('demo');
+      const {calendar,responses,work,...demo}=value('demo');
       return {version:updateTime, roster:value('roster'), links:value('links'),
-        attempts:value('attempts'), demo,calendar,responses};
+        attempts:value('attempts'), demo,calendar,responses,work};
     },
     async save(state) {
       // One compare-and-set across all bindings, counters and test shifts.
@@ -39,7 +41,7 @@ export function firestoreStore(credentials, request = fetch) {
       const params = new URLSearchParams({'currentDocument.updateTime':state.version});
       for (const k of ['links','attempts','demo']) {
         params.append('updateMask.fieldPaths',k);
-        fields[k] = {stringValue: JSON.stringify(k==='demo'?{...state.demo,calendar:state.calendar,responses:state.responses}:state[k])};
+        fields[k] = {stringValue: JSON.stringify(k==='demo'?{...state.demo,calendar:state.calendar,responses:state.responses,work:state.work}:state[k])};
       }
       const r = await send(url+'?'+params, {method:'PATCH', body:JSON.stringify({fields})});
       if (r.ok) return true;

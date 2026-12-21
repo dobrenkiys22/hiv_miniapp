@@ -1,14 +1,19 @@
 import { usePilot } from './firebase.js';
 
-// This adapter only exposes the signed-in test workspace. Never fall back to Firestore.
+// This adapter only exposes the server-authorized workspace. Never fall back to Firestore.
 export function startPilot({pilot, session}) {
   if (!session || !pilot.self) throw Error('Invalid session');
   const listeners = new Set();
   const notice = document.createElement('div');
   notice.className = 's-label';
   notice.textContent = 'Тестовый график · отдельно от ресторана';
-  document.getElementById('app-screen').prepend(notice);
-  document.getElementById('anon-card').style.display = 'none';
+  if (!pilot.work) {
+    document.getElementById('app-screen').prepend(notice);
+    document.getElementById('anon-card').style.display = 'none';
+  } else {
+    notice.hidden = true;
+    document.getElementById('app-screen').prepend(notice);
+  }
   let queue = Promise.resolve();
   function send(command) {
     const period = pilot.config.key;
@@ -30,9 +35,9 @@ export function startPilot({pilot, session}) {
       pilot = data.pilot;
       document.dispatchEvent(new Event('hiv-calendar'));
       for (const update of listeners) update();
-      notice.textContent = 'Тестовый график · отдельно от ресторана';
+      if (pilot.work) notice.hidden = true;
     });
-    queue = task.catch(() => { notice.textContent = 'Не удалось обновить тестовый график'; });
+    queue = task.catch(() => { notice.hidden=false; notice.textContent = 'Не удалось обновить данные. Проверь соединение.'; });
     return task;
   }
   function rows(name) {
@@ -40,9 +45,12 @@ export function startPilot({pilot, session}) {
       case 'events': return Object.fromEntries((pilot.events||[]).map(e=>[e.id,e]));
       case 'config': return {main:pilot.config};
       case 'employees': return Object.fromEntries(pilot.employees.map(e=>[e.id,e]));
-      case 'schedules': return {[pilot.config.key]:{cells:pilot.cells,managers:{}}};
+      case 'schedules': return {
+        [pilot.config.key]:{cells:pilot.cells,managers:{}},
+        ...(pilot.nextCells ? {[pilot.config.nextPeriod.key]:{cells:pilot.nextCells}} : {})
+      };
       case 'swapRequests': return Object.fromEntries(pilot.requests.map(r=>[r.id,r]));
-      case 'wishes': return pilot.wish ? {[pilot.config.key+'_'+pilot.self]:pilot.wish} : {};
+      case 'wishes': return pilot.wish ? {[(pilot.wishConfig||pilot.config).key+'_'+pilot.self]:pilot.wish} : {};
       default: return {};
     }
   }
@@ -73,12 +81,13 @@ export function startPilot({pilot, session}) {
         await send({action:'wish',wish});
       },
       async add(value) {
+        if (name === 'anonymousFeedback' && pilot.work) return send({action:'feedback',text:value.text});
         if (name !== 'swapRequests') throw Error('Read only');
         await send({action:value.type,day:value.day,to:value.toEmployeeId});
       }
     };
   }
-  usePilot({get birthdays(){return pilot.birthdays;},collection,isPilot:true,
+  usePilot({get wishConfig(){return pilot.wishConfig;}, get birthdays(){return pilot.birthdays;},collection,isPilot:true,
     async book(event,name){
       await send({action:'book',id:event.id,sheetUrl:event.sheetUrl,name});
       return pilot.events.find(e=>e.id===event.id);
@@ -94,6 +103,6 @@ export function startPilot({pilot, session}) {
   const refresh = () => {
     if (!document.hidden && session) send({action:'read'}).catch(()=>{});
   };
-  const timer = setInterval(refresh,20000);
+  const timer = setInterval(refresh,pilot.work?90000:20000);
   document.addEventListener('visibilitychange',refresh);
 }

@@ -66,7 +66,7 @@ function renderAdmin() {
         <option value="Офики"  ${curSub==='Офики'  ?'selected':''}>Офики</option>
         <option value="Ранеры" ${curSub==='Ранеры' ?'selected':''}>Ранеры</option>
       </select>
-      <div class="elr-pin" onclick="changePin('${emp.id}')" title="Изменить PIN">🔑 ${emp.pin}</div>
+      <div class="elr-pin" title="PIN для Telegram хранится отдельно на Mac">PIN на Mac</div>
       <span class="note-btn ${hasNote?'has-note':''}" onclick="editNote('${emp.id}')" title="${hasNote?'Заметка: '+emp.managerNote:'Добавить заметку'}">📝</span>
       <button class="btn-xs" title="День рождения" onclick="editBirthday('${emp.id}')">🎂 ${calendar.birthdays[emp.id]?.date||''}</button>
       <button class="btn-xs" onclick="editVac('${emp.id}')">Отпуск</button>

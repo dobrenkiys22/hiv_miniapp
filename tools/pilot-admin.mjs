@@ -30,7 +30,7 @@ const decode=(doc,key)=>JSON.parse(doc.fields[key].stringValue);
 const encode=value=>({stringValue:JSON.stringify(value)});
 const validName=name=>/^[\p{L}][\p{L} .-]{0,31}$/u.test(name);
 export async function changes(doc,input) {
-  const old=decode(doc,'roster'), links=decode(doc,'links');
+  const old=decode(doc,'roster').filter(a=>!a.work), links=decode(doc,'links');
   if (![0,2].includes(old.length)||input.get('version')!==doc.updateTime) throw Error('Stale');
   const roster=[];
   for(const i of [0,1]) {
@@ -52,13 +52,18 @@ export async function changes(doc,input) {
     const pin=input.get('pin'+i);
     if(pin&&await matchesPin(pin,roster[1-i]))throw Error('Duplicate');
   }
-  const fields={roster:encode(roster),links:encode(links)};
-  if(old.some((a,i)=>a.active!==roster[i].active))fields.demo=encode({calendar:decode(doc,'demo').calendar,responses:decode(doc,'demo').responses});
+  const team=decode(doc,'roster').filter(a=>a.work);
+  for(const a of team)for(const i of [0,1]){
+    const pin=input.get('pin'+i);
+    if(pin&&await matchesPin(pin,a))throw Error('Duplicate');
+  }
+  const fields={roster:encode([...roster,...team]),links:encode(links)};
+  if(old.some((a,i)=>a.active!==roster[i].active))fields.demo=encode({calendar:decode(doc,'demo').calendar,responses:decode(doc,'demo').responses,work:decode(doc,'demo').work});
   return {fields,updateTime:doc.updateTime};
 }
 
 function page(doc,warning='',input=null) {
-  const roster=decode(doc,'roster'), links=Object.values(decode(doc,'links'));
+  const roster=decode(doc,'roster').filter(a=>!a.work), links=Object.values(decode(doc,'links'));
   if(![0,2].includes(roster.length)||roster.some(a=>!validName(a.name)))throw Error('Invalid registry');
   return `<style>body{background:#10141a;color:white;font:16px/1.5 system-ui;max-width:680px;margin:6vh auto;padding:18px}
   section{background:#202832;border-radius:20px;padding:22px;margin:14px 0}b{color:#74e3be}

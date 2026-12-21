@@ -1,0 +1,133 @@
+import {randomUUID} from 'node:crypto';
+import {eventView,respond} from './responses.mjs';
+import {validWish} from './pilot-data.mjs';
+
+const conflict = {error:'conflict'};
+const text = v => typeof v==='string' && !/[<>\u0000-\u001f]/.test(v) ? v : '';
+const months = 'январь февраль март апрель май июнь июль август сентябрь октябрь ноябрь декабрь'.split(' ');
+export function period(c) {
+  const {year,month,periodStart,periodEnd}=c;
+  const m=months.indexOf(text(month).toLowerCase());
+  if(m<0||![year,periodStart,periodEnd].every(Number.isInteger)||year<2020||year>2100||
+    periodStart<1||periodEnd<periodStart||periodEnd>new Date(Date.UTC(year,m+1,0)).getUTCDate())throw Error('Invalid period');
+  return {year,month,periodStart,periodEnd,key:year+'_'+month+'_'+periodStart+'-'+periodEnd};
+}
+const dateOf=(cfg,d)=>Date.UTC(cfg.year,months.indexOf(cfg.month.toLowerCase()),d)-10800000;
+function publicCells(raw, people, cfg) {
+  const cells={};
+  for (const {id} of people) {
+    const row=raw[id], days={},zones={};
+    for(let d=cfg.periodStart;d<=cfg.periodEnd;d++){
+      if (row?.days?.[d]) {
+        const shift=text(row.days[d]);
+        if (!shift || /['"\\]/.test(shift)) throw Error('Invalid shift');
+        days[d]=shift;
+      }
+      if(row?.zones?.[d])zones[d]=text(row.zones[d]);
+    }
+    cells[id]={days,zones};
+  }
+  return cells;
+}
+export async function workspace(store,s,self,now,cmd={action:'read'}) {
+  const account=s.roster.find(a=>a.id===self&&a.active&&a.work===true);
+  if(!account)return {error:'denied'};
+  const [settings,staff]=await Promise.all([store.getDoc('config/main'),store.staff()]);
+  const people=s.roster.filter(a=>a.work===true&&a.active&&Object.hasOwn(staff,a.id)).map(({id})=>{
+    const row=staff[id];
+    const person={id,name:text(row.name),dept:text(row.dept),sub:text(row.sub)};
+    if(!person.name||!/^[-\w]+$/.test(id))throw Error('Invalid profile');
+    if(id===self){
+      person.vacationDays=(row.vacationDays||[]).filter(Number.isInteger);
+      person.maxConsecutive=Number.isInteger(row.maxConsecutive)?row.maxConsecutive:3;
+    }
+    return person;
+  });
+  const me=people.find(e=>e.id===self);
+  if(!me)return {error:'denied'};
+  const w=period(settings.data);
+  const deadline=settings.data.wishDeadline;
+  // The roster is signed off by the owner. Never guess a schedule from a demo period.
+  const prior=account.previous && period(account.previous);
+  const cfg=prior && dateOf(prior,prior.periodEnd+1)>now && dateOf(w,w.periodStart)>now ? prior : {...w};
+  const next=cfg===prior?w:settings.data.nextPeriod?.published?period(settings.data.nextPeriod):null;
+  const wishId='wishes/'+w.key+'_'+self;
+  const [schedule,wish,future]=await Promise.all([store.getDoc('schedules/'+cfg.key),
+    store.getDoc(wishId),next?store.getDoc('schedules/'+next.key):null]);
+  if(!schedule?.data.cells)throw Error('Missing published schedule');
+  const cells=publicCells(schedule.data.cells,people,cfg);
+  const rawWish=wish?.data;
+  const saved=rawWish?.employeeId===self&&rawWish.period===w.key?{
+    offDays:rawWish.offDays,strictDays:rawWish.strictDays,dayComments:rawWish.dayComments,
+    dayShifts:rawWish.dayShifts,comment:rawWish.comment}:null;
+  const cutoff=typeof deadline==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d)?$/.test(deadline)
+    ? Date.parse(deadline+'+03:00'):NaN;
+  const wishConfig={...w,wishDeadline:new Date(Number.isFinite(cutoff)?cutoff:0).toISOString()};
+  if(future?.data.cells)cfg.nextPeriod={...next,published:true};
+  const nextCells=cfg.nextPeriod?publicCells(future.data.cells,[me],next):null;
+  const requests=(s.work?.requests||[]).filter(r=>r.schedId===cfg.key&&dateOf(cfg,r.day+1)>now);
+  const available=(id,d)=>!(staff[id]?.vacationDays||[]).includes(d);
+  const shift=(id,d)=>cells[id]?.days[d]||'off';
+  const runner=id=>staff[id]?.dept?.toLowerCase().includes('ран');
+  function eligible(r,id) {
+    return id!==r.fromEmployeeId && !!cells[id] && !!cells[r.fromEmployeeId] &&
+      runner(id)===runner(r.fromEmployeeId)&&available(id,r.day)&&available(r.fromEmployeeId,r.day)&&
+      shift(r.fromEmployeeId,r.day)===r.fromShift&&
+      (r.type==='give'?shift(id,r.day)==='off':r.toEmployeeId===id&&shift(id,r.day)===r.toShift);
+  }
+  const view=()=>({pilot:{work:true,self,config:cfg,wishConfig,employees:people,cells,nextCells,wish:saved,
+    events:eventView(s,self,now),birthdays:Object.values(s.calendar?.birthdays||{}),
+    requests:requests.filter(r=>eligible(r,self))}});
+  if(cmd.action==='read')return view();
+  if(cmd.period!==cfg.key)return conflict;
+  const writes=[];
+  if(cmd.action==='wish'){
+    const v=cmd.wish;
+    if(!Number.isFinite(cutoff)||now>=cutoff||v?.period!==w.key||!validWish(v,w))return conflict;
+    const {offDays,strictDays,dayComments,dayShifts,comment}=v;
+    const off=new Set([...offDays,...strictDays]);
+    if(off.size!==offDays.length+strictDays.length||[...off].some(d=>!available(self,d))||
+       Object.keys(dayComments).some(d=>!strictDays.includes(+d)))return conflict;
+    let n=0;
+    for(let d=w.periodStart;d<=w.periodEnd;d++){
+      n=off.has(d)?n+1:0;
+      if(n>me.maxConsecutive)return conflict;
+    }
+    writes.push({path:wishId,version:wish?.version,data:{employeeId:self,period:w.key,name:me.name,dept:me.dept,sub:me.sub,
+      offDays,strictDays,dayComments,dayShifts,comment,shiftGroups:[],submittedAt:new Date(now).toISOString()}});
+  }else if(cmd.action==='feedback'){
+    if(typeof cmd.text!=='string'||!cmd.text.trim()||cmd.text.length>2000||/[<>]/.test(cmd.text))return conflict;
+    writes.push({path:'anonymousFeedback/'+randomUUID(),data:{text:cmd.text.trim(),submittedAt:new Date(now).toISOString(),replied:false}});
+  }else if(cmd.action==='eventResponse'){
+    if(!respond(s,self,cmd,now))return conflict;
+  }else if(['swap','give'].includes(cmd.action)){
+    const d=cmd.day, other=cmd.action==='swap'?people.find(a=>a.id===cmd.to):null;
+    if(!Number.isInteger(d)||d<cfg.periodStart||d>cfg.periodEnd||dateOf(cfg,d+1)<=now||
+      shift(self,d)==='off'||!available(self,d)||requests.some(r=>r.day===d&&r.fromEmployeeId===self))return conflict;
+    const r={id:randomUUID(),day:d,type:cmd.action,status:'pending',schedId:cfg.key,
+      fromEmployeeId:self,fromEmployeeName:me.name,fromShift:shift(self,d),
+      toEmployeeId:other?.id||null,toEmployeeName:other?.name||null,toShift:other?shift(other.id,d):null};
+    if(cmd.action==='swap'&&(!other||r.toShift==='off'))return conflict;
+    if(!people.some(a=>eligible(r,a.id)))return conflict;
+    requests.push(r);
+    s.work={requests};
+  }else if(['accepted','declined'].includes(cmd.action)){
+    const r=requests.find(r=>r.id===cmd.id&&eligible(r,self));
+    if(!r)return conflict;
+    if(cmd.action==='accepted'){
+      const d=r.day, raw=schedule.data.cells;
+      const from=raw[r.fromEmployeeId],to=raw[self]??={};
+      for(const field of ['days','zones']){
+        const a=from[field]??={}, b=to[field]??={};
+        const old=a[d];
+        if(b[d]&&b[d]!=='off')a[d]=b[d];else delete a[d];
+        if(old)b[d]=old;else delete b[d];
+      }
+      writes.push({path:'schedules/'+cfg.key,version:schedule.version,data:{cells:raw},mask:['cells']});
+      s.work={requests:requests.filter(x=>x.day!==d||![x.fromEmployeeId,x.toEmployeeId].some(id=>id===self||id===r.fromEmployeeId))};
+    }else if(r.type==='swap')s.work={requests:requests.filter(x=>x!==r)};
+    else return conflict;
+  }else return conflict;
+  if(!await store.commitWork(s,writes))return conflict;
+  return workspace(store,s,self,now);
+}

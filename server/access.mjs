@@ -1,3 +1,4 @@
+import {workspace} from './workspace.mjs';
 import {book} from './booking.mjs';
 import {createHash, createHmac, randomBytes, timingSafeEqual} from 'node:crypto';
 import {validPin,matchesPin} from './pin.mjs';
@@ -22,6 +23,10 @@ export function accessService(store, secret, clock=Date.now,sheets) {
   const active=(state,link)=>link&&state.roster.find(a=>a.id===link.id&&a.active===true);
   const grant=(s,key,now)=>{
     const link=s.links[key];
+    if(active(s,link)?.work) return workspace(store,s,link.id,now).then(result=>result.pilot?{
+      profiles:[createHash('sha256').update('employee:'+link.id).digest('hex')],
+      session:session(key,link,now),pilot:result.pilot
+    }:deny);
     return {profiles:[createHash('sha256').update('employee:'+link.id).digest('hex')],
       session:session(key,link,now),pilot:view(s,link.id,now)};
   };
@@ -64,11 +69,19 @@ export function accessService(store, secret, clock=Date.now,sheets) {
     for(let i=0;i<5;i++){
       const s=await store.read(), link=s.links[identity.key];
       if(!active(s,link)||link.nonce!==identity.nonce)return deny;
+      if(active(s,link).work)return cmd?.action?workspace(store,s,link.id,clock(),cmd):deny;
       if(cmd?.action==='read')return {pilot:view(s,link.id,clock())};
       if(!cmd||!mutate(s,link.id,cmd,clock()))return {error:'conflict'};
       if(await store.save(s))return {pilot:view(s,link.id,clock())};
     }
     return {error:'retry'};
   }
-  return {access,action,probe:async()=>{await store.read();return true;}};
+  async function probe() {
+    const s = await store.read();
+    const employee = s.roster.find(a => a.active && a.work);
+    if (!employee) return true;
+    const grant = await workspace(store,s,employee.id,clock());
+    return grant.pilot?.work === true;
+  }
+  return {access,action,probe};
 }
