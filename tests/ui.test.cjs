@@ -146,10 +146,12 @@ test('Вход заново проверяется при перезагрузк
 test('Сотрудник: график, события и магазин', async t => {
   const p = await open(t);
   await login(p);
-  for (const tab of ['sched', 'events', 'game']) {
+  for (const tab of ['sched', 'events']) {
     await p.click(`button.tb-item[onclick^="switchTab('${tab}'"]`);
     await p.waitForSelector('#tab-' + tab);
   }
+  assert.equal(await p.isVisible('[data-aji-tab="game"]'), false);
+  await p.evaluate(() => document.querySelector('[data-aji-tab="game"]').click());
   await p.click('.hinkali-hist-btn');
   await p.locator('#shop-main').filter({ hasText: 'Десерт' }).waitFor();
 });
@@ -192,7 +194,7 @@ test('Администратор: экранная клавиатура и уп�
 test('Игра: правильный ответ начисляет баллы, следующий вопрос реагирует на нажатие', async t => {
   const p = await open(t);
   await login(p);
-  await p.click(`button[onclick^="switchTab('game'"]`);
+  await p.evaluate(() => document.querySelector('[data-aji-tab="game"]').click());
   const balance = p.locator('.hinkali-count');
   const before = Number(await balance.innerText());
   await p.getByRole('button', { name: 'Чабер', exact: true }).click();
@@ -537,12 +539,20 @@ test('Аджи проводит экскурсию, запоминает выб�
   await p.click('#aji-skip');
   assert.equal(await p.isVisible('#aji-skip'), false);
   await p.click('#aji-start');
-  for (const tab of ['sched','wishes','events','game','home']) {
-    await p.waitForSelector('#tab-' + tab);
+  for (let i=0; i<20; i++) {
+    const tab = i<4 ? 'home' : i<10 ? 'sched' : i<16 ? 'wishes' : i<19 ? 'events' : 'home';
     assert.equal(await p.getAttribute('#app-screen .tb-item.active', 'data-aji-tab'), tab);
-    assert.ok(await p.locator('#aji-tour').evaluate(e => e.scrollWidth <= e.clientWidth));
+    assert.equal(await p.innerText('#aji-progress'), (i+1)+' / 20');
+    if (i===6) await p.waitForSelector('#swap-sheet-backdrop.open');
+    if (i===7) await p.waitForSelector('#swap-tab-give.active');
+    if (i===12) assert.match(await p.innerText('#aji-copy'), /каждому обязательному/);
+    if (i===17) await p.waitForSelector('#ev-modal.open');
+    if (i===18) assert.match(await p.innerText('#aji-copy'), /нет записи/);
+    assert.ok(await p.locator('#aji-bubble').evaluate(e => e.scrollWidth <= e.clientWidth));
     await p.click('#aji-next');
   }
+  assert.deepEqual(await p.evaluate(() => window.testData.swapRequests), {});
+  assert.deepEqual(await p.evaluate(() => window.testData.wishes), {});
   assert.equal(await p.isVisible('#aji-tour'), false);
   await p.reload();
   await login(p);
@@ -550,6 +560,24 @@ test('Аджи проводит экскурсию, запоминает выб�
   await p.emulateMedia({ reducedMotion: 'reduce' });
   assert.equal(await p.locator('#aji-welcome .aji-face').evaluate(e => getComputedStyle(e).animationName), 'none');
   await p.click('#aji-start');
-  await p.click('[data-aji-tab="events"]');
+  await p.click('#aji-next');
+  await p.click('#aji-back');
+  assert.equal(await p.innerText('#aji-progress'), '1 / 20');
+  await p.click('#aji-close');
   assert.equal(await p.isVisible('#aji-tour'), false);
+});
+
+test('Аджи объясняет закрытый сбор и не меняет пожелания', async t => {
+  const p = await open(t);
+  await login(p);
+  await p.emulateMedia({ reducedMotion:'reduce' });
+  await p.evaluate(() => { window.testData.config.main.wishDeadline = '2000-01-01'; });
+  await p.click('#aji-start');
+  for (let i=0; i<10; i++) await p.click('#aji-next');
+  await p.waitForSelector('#wishes-closed');
+  await p.locator('#aji-copy').filter({ hasText: 'сбор закрыт' }).waitFor();
+  await p.click('#aji-next');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.isVisible('#aji-tour'), false);
+  assert.deepEqual(await p.evaluate(() => window.testData.wishes), {});
 });

@@ -16,8 +16,8 @@
   background:#fff4e3 url(wave.jpg) 0 0 / 300% 300% no-repeat;
   border-radius:50%;
 }
-#aji-tour { margin:6px 12px; max-height:36vh; overflow:auto; }
-#aji-tour.applause .aji-face { background-image:url(clap.jpg); }
+
+#aji-bubble.applause .aji-face { background-image:url(clap.jpg); }
 .aji-card.compact { background:none; padding:0; gap:0; margin-top:0; }
 .compact :is(strong,p,#aji-skip) { display:none; }
 .compact .aji-face { width:42px; }
@@ -29,7 +29,7 @@
 @media (prefers-reduced-motion:no-preference) {
   .aji-face { animation:aji-wave 1.8s steps(1) 1; }
   .applause .aji-face { animation:aji-clap .7s steps(1) 2; }
-  #app-screen .tab-content, #aji-tour:not([hidden]) { animation:aji-in .2s ease-out; }
+  #app-screen .tab-content { animation:aji-in .2s ease-out; }
   #app-screen :is(#sub-mine,#sub-next,#sub-all) { animation:aji-slide .24s ease-out; }
   #app-screen :is(.day-card,.ev-card) { animation:aji-in .24s ease-out backwards; }
   #app-screen :is(.day-card,.ev-card):nth-child(2) { animation-delay:35ms; }
@@ -57,4 +57,45 @@
   22%,70% { background-position:100% 0; }
   32%,60% { background-position:0 50%; }
   40% { background-position:50% 50%; }
+}
+
+#aji-tour {
+  position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none;
+  padding:0; margin:0; background:transparent; border:0; overflow:hidden;
+}
+#aji-tour::backdrop { background:transparent; }
+#aji-spot {
+  position:absolute; border:2px solid #ffc974; border-radius:14px;
+  box-shadow:0 0 0 200vmax rgba(5,4,10,.76), 0 0 14px #ffa75865;
+}
+#aji-bubble {
+  position:absolute; display:block; margin:0; padding:13px;
+  width:min(340px,calc(100% - 24px)); max-height:65%; overflow:auto;
+  border:1px solid #fff4d8; box-shadow:0 12px 30px #0005;
+  font:14px/1.35 system-ui;
+}
+#aji-bubble::before {
+  content:""; position:absolute; top:0; left:var(--pointer);
+  transform:translateX(-50%); border:8px solid transparent; border-top-color:#b24122;
+}
+#aji-bubble.above::before { top:auto; bottom:0; transform:translateX(-50%) rotate(180deg); }
+.aji-talk { display:flex; gap:10px; align-items:center; }
+.aji-talk strong { display:block; font-size:16px; }
+.aji-talk small { color:#8c4026; font-weight:700; font-size:11px; }
+#aji-bubble p { font:13px/1.38 system-ui; margin:4px 0; }
+#aji-bubble .aji-face { width:clamp(54px,17vw,72px); box-shadow:0 2px 6px #8d331623; }
+#aji-bubble.reverse .aji-talk { flex-direction:row-reverse; }
+#aji-bubble .aji-actions { margin-top:7px; flex-wrap:nowrap; justify-content:space-between; }
+#aji-bubble button { min-height:40px; font-size:13px; }
+#aji-back { color:#732735; background:#87213612; }
+#aji-back:disabled { visibility:hidden; }
+#aji-next { padding:0 15px; color:white; background:#872136; }
+@media (prefers-reduced-motion:no-preference) {
+  #aji-spot { transition:top .22s,left .22s,width .22s,height .22s; }
+  #aji-bubble { transition:top .25s ease-out,left .25s ease-out; }
+  #aji-bubble:not(.applause) .aji-face { animation:aji-wave 2.8s steps(1) infinite; }
+}
+@media (max-height:460px) {
+  #aji-bubble { width:calc(100% - 16px); padding:8px; }
+  #aji-bubble .aji-face { width:48px; }
 }

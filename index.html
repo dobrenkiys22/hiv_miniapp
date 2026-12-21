@@ -69,7 +69,7 @@
         <span class="aji-face" aria-hidden="true"></span>
         <div>
           <strong>Гамарджоба! Я Аджи</strong>
-          <p>Показать, где смены, пожелания и тренинги?</p>
+          <p>Пройдёмся вместе? Покажу, как менять смены, просить выходные и записываться на тренинги.</p>
           <div class="aji-actions">
             <button id="aji-start">Показать</button>
             <button id="aji-skip">Пропустить</button>
@@ -310,19 +310,24 @@
     </div>
     <div class="swap-toast" id="swap-toast"></div>
 
-    <aside id="aji-tour" class="aji-card" hidden aria-label="Подсказки Аджи">
-      <span class="aji-face" aria-hidden="true"></span>
-      <div>
-        <div aria-live="polite" aria-atomic="true">
-          <strong id="aji-title"></strong>
-          <p id="aji-copy"></p>
+    <dialog id="aji-tour" aria-labelledby="aji-title" aria-describedby="aji-copy">
+      <div id="aji-spot" aria-hidden="true"></div>
+      <div id="aji-bubble" class="aji-card">
+        <div class="aji-talk">
+          <span class="aji-face" aria-hidden="true"></span>
+          <div aria-live="polite" aria-atomic="true">
+            <small id="aji-progress"></small>
+            <strong id="aji-title"></strong>
+            <p id="aji-copy"></p>
+          </div>
         </div>
         <div class="aji-actions">
-          <button id="aji-next">Дальше</button>
+          <button id="aji-back">Назад</button>
           <button id="aji-close">Закрыть</button>
+          <button id="aji-next" autofocus>Дальше</button>
         </div>
       </div>
-    </aside>
+    </dialog>
     <!-- TAB BAR -->
     <div class="tab-bar">
       <button class="tb-item active" data-aji-tab="home" onclick="switchTab('home', this)">
@@ -345,7 +350,7 @@
         <div class="tb-icon">🏅</div>
         <span class="tb-label">Ачивки</span>
       </button>
-      <button class="tb-item" data-aji-tab="game" onclick="switchTab('game', this)">
+      <button class="tb-item" style="display:none" data-aji-tab="game" onclick="switchTab('game', this)">
         <div class="tb-icon">🍷</div>
         <span class="tb-label">Игра</span>
       </button>
