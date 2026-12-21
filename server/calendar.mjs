@@ -80,25 +80,22 @@ export function calendarService(store,config,clock=Date.now,sheets,authorize){
     },
     async admin({code,ownerToken,action,id,date,name,past,sheetUrl,key,employee,event}){
       if(authorize ? !(await authorize(ownerToken)) : !valid(code))return null;
+      if(action==='revokeManager'&&authorize&&typeof id==='string'){
+        return update((c,s)=>{
+          if(!s.roster.some(a=>a.role==='manager'&&a.id===id))return false;
+          const work=s.work??={};
+          work.revoked=[...new Set([...(work.revoked||[]),id])];
+          for(const [key,link] of Object.entries(s.links))if(link.id===id)delete s.links[key];
+          return true;
+        });
+      }
       if(action==='responses')return ownerReport(await store.read(),id);
       if(action==='create'){
-        const {title,sortKey,type,desc='',label='',date='',sheetUrl='',organizers=[]}=event||{};
-        const text=(v,max)=>typeof v==='string'&&v.length<=max&&!/[<>]/.test(v);
-        if(!text(title,180)||!title.trim()||!text(desc,1600)||!text(label,60)||!text(date,100)||
-          !['sport','training','fun','corp'].includes(type)||!/^20\d\d-\d\d-\d\d$/.test(sortKey)||
-          iso(...sortKey.split('-').map(Number))!==sortKey||!Array.isArray(organizers)||organizers.length>1||
-          (sheetUrl!==''&&!sheetLink(sheetUrl)))return null;
-        const safe=[];
-        for(const org of organizers){
-          if(!text(org?.name,80)||typeof org.handle!=='string'||!/^\w{0,32}$/.test(org.handle))return null;
-          safe.push({name:org.name,handle:org.handle});
-        }
-        const id='tg-'+createHash('sha256').update(sortKey+'|'+title.trim().toLowerCase().replace(/\s+/g,' ')).digest('hex').slice(0,24);
+        const entry=calendarEvent(event);
+        if(!entry)return null;
         return update(c=>{
-          if(c.events[id])return false;
-          c.events[id]={id,title:title.trim(),sortKey,endKey:sortKey,type,desc,label,date:date||sortKey,
-            day:sortKey.slice(-2),mon:months[Number(sortKey.slice(5,7))-1],past:false,organizers:safe,
-            sheetUrl:sheetLink(sheetUrl)||''};
+          if(c.events[entry.id])return false;
+          c.events[entry.id]=entry;
           return true;
         });
       }
@@ -152,4 +149,22 @@ export function calendarService(store,config,clock=Date.now,sheets,authorize){
       return null;
     }
   };
+}
+
+export function calendarEvent(event){
+  const {title,sortKey,type,desc='',label='',date='',sheetUrl='',organizers=[]}=event||{};
+  const text=(v,max)=>typeof v==='string'&&v.length<=max&&!/[<>]/.test(v);
+  if(!text(title,180)||!title.trim()||!text(desc,1600)||!text(label,60)||!text(date,100)||
+    !['sport','training','fun','corp'].includes(type)||!/^20\d\d-\d\d-\d\d$/.test(sortKey)||
+    iso(...sortKey.split('-').map(Number))!==sortKey||!Array.isArray(organizers)||organizers.length>1||
+    (sheetUrl!==''&&!sheetLink(sheetUrl)))return null;
+  const safe=[];
+  for(const org of organizers){
+    if(!text(org?.name,80)||typeof org.handle!=='string'||!/^\w{0,32}$/.test(org.handle))return null;
+    safe.push({name:org.name,handle:org.handle});
+  }
+  const id='tg-'+createHash('sha256').update(sortKey+'|'+title.trim().toLowerCase().replace(/\s+/g,' ')).digest('hex').slice(0,24);
+    return {id,title:title.trim(),sortKey,endKey:sortKey,type,desc,label,date:date||sortKey,
+      day:sortKey.slice(-2),mon:months[Number(sortKey.slice(5,7))-1],past:false,organizers:safe,
+      sheetUrl:sheetLink(sheetUrl)||''};
 }

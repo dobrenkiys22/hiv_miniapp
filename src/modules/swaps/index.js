@@ -66,6 +66,11 @@ function renderSwapSheet() {
 
   const footerEl = document.getElementById('swap-sheet-footer');
 
+  if (db.isWork && !db.hasDutyManager(_swapDay)) {
+    contentEl.innerHTML='<div class="swap-give-hint no-duty">На этот день ещё не назначен менеджер. Обмен и передача смены откроются после назначения.</div>';
+    if (footerEl) footerEl.replaceChildren();
+    return;
+  }
   if (_swapMode === 'swap') {
     const workers = [];
     Object.entries(cells).forEach(([empId, empData]) => {
@@ -114,7 +119,7 @@ function renderSwapSheet() {
     contentEl.innerHTML = `
       <div class="swap-give-hint">
         Твоя смена <b>${myShiftLabel}</b> будет предложена коллегам, у которых выходной ${_swapDay} ${monthStr}.
-        Первый, кто примет — заберёт смену, а ты получишь выходной. Менеджер будет уведомлён.
+        Первый отклик отправится на согласование. До подтверждения менеджером смена остаётся твоей.
       </div>
       <div class="swap-give-count">Коллег с выходным в этот день: <b style="color:#fff">${dayOffCount}</b></div>`;
     if (footerEl) footerEl.innerHTML = `<button class="swap-send-btn" onclick="sendGiveRequest()" ${dayOffCount > 0 ? '' : 'disabled'}>Отдать смену 🎁</button>`;
@@ -165,7 +170,7 @@ async function sendSwapRequest() {
     showSwapToast('✅ Запрос отправлен!');
   } catch(e) {
     console.log('[HiV] sendSwapRequest error:', e.message);
-    if (btn) { btn.disabled = false; btn.textContent = '⚠️ Ошибка — попробуй снова'; }
+    if (btn) { btn.disabled = false; btn.textContent = e.message==='no_manager'?'На этот день ещё не назначен менеджер':e.message==='conflict'?'Проверь график и текущие заявки':'⚠️ Ошибка — попробуй снова'; }
   }
 }
 
@@ -221,7 +226,7 @@ async function sendGiveRequest() {
     showSwapToast('✅ Запрос отправлен коллегам!');
   } catch(e) {
     console.log('[HiV] sendGiveRequest error:', e.message);
-    if (btn) { btn.disabled = false; btn.textContent = '⚠️ Ошибка — попробуй снова'; }
+    if (btn) { btn.disabled = false; btn.textContent = e.message==='no_manager'?'На этот день ещё не назначен менеджер':e.message==='conflict'?'Проверь график и текущие заявки':'⚠️ Ошибка — попробуй снова'; }
   }
 }
 
@@ -294,7 +299,7 @@ function renderSwapRequests(requests) {
           <div class="swap-req-title">🔄 Обмен ${r.day} ${monthStr}</div>
           <div class="swap-req-sub"><b>${r.fromEmployeeName}</b> хочет поменяться: его <b>${(r.fromShift||'').split('/')[0]}</b> ↔ твоя <b>${(r.toShift||'').split('/')[0]}</b></div>
           <div class="swap-req-actions">
-            <button class="swap-req-btn accept" onclick="respondSwap('${r.id}','accepted')">✓ Принять</button>
+            <button class="swap-req-btn accept" onclick="respondSwap('${r.id}','accepted')">✓ Согласиться</button>
             <button class="swap-req-btn decline" onclick="respondSwap('${r.id}','declined')">✗ Отклонить</button>
           </div>
         </div>`;

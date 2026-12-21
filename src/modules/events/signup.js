@@ -11,6 +11,7 @@ export function showSignup(action, event) {
   const person=state.currentEmployee;
   const name=person.fullName||person.name;
   help.textContent=event.liveBooking?'После подтверждения имя и «Трубная» появятся в общей таблице сети. Причина отказа в таблицу не попадёт.':db.isWork?'Отметка в HiV не бронирует место. Для участия заполни таблицу организатора.':'Тест HiV · Место у организатора не бронируется. Для реальной записи заполни таблицу ниже.';
+  if(event.internalSignup)help.textContent='Ответ сохранится в HiV. Дополнительная запись не нужна.';
   if(event.manualSheet)help.textContent='В этой таблице есть строка итогов. Для записи открой лист ниже и следуй инструкции организатора.';
   const controls=document.createElement('div');
   const error=document.createElement('div');

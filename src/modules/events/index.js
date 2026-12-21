@@ -75,7 +75,7 @@ function evCard(i, ev, dimmed) {
   }
   const rsvpBadge = ev.allowRsvp
     ? `<span class="ev-rsvp-badge">📋 запись</span>` : '';
-  const regBadge = !dimmed && ev.sheetUrl
+  const regBadge = !dimmed && (ev.sheetUrl || ev.internalSignup)
     ? `<span style="font-size:0.58rem;background:rgba(245,64,41,0.15);color:#F54029;border:1px solid rgba(245,64,41,0.35);padding:0.1rem 0.4rem;border-radius:6px;font-weight:700;display:inline-block;margin-top:4px;">🔴 регистрация</span>`
     : '';
   return `

@@ -32,7 +32,9 @@ export function firestoreStore(credentials, request = fetch) {
       if (fields.owner.stringValue !== credentials.uid || !updateTime) throw Error('Invalid registry');
       const value = field => JSON.parse(fields[field].stringValue);
       const {calendar,responses,work,...demo}=value('demo');
-      return {version:updateTime, roster:value('roster'), links:value('links'),
+      const roster=value('roster');
+      for(const row of roster)if(row.role==='manager'&&work?.revoked?.includes(row.id))row.active=false;
+      return {version:updateTime, roster, links:value('links'),
         attempts:value('attempts'), demo,calendar,responses,work};
     },
     async save(state) {

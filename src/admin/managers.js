@@ -1,3 +1,4 @@
+import { changeCalendar } from './calendar.js';
 import { state } from './shared.js';
 import { toast } from './ui.js';
 import { renderSchedGrid } from './schedule.js';
@@ -48,13 +49,14 @@ async function saveMgrCreds(id) {
     if (newEmail) mgr.email    = newEmail;
     if (newPwd)   mgr.password = newPwd;
     renderManagerList();
-    toast('Данные менеджера обновлены');
+    toast('Данные обновлены. PIN Telegram не изменён');
   } catch(e) { toast('Ошибка: ' + e.message); }
 }
 
 async function removeManager(id, name) {
-  if (!confirm(`Удалить менеджера ${name}?`)) return;
+  if (!confirm(`Удалить менеджера ${name} и отключить доступ в Telegram?`)) return;
   try {
+    await changeCalendar({action:'revokeManager',id});
     await state.db.collection('managers').doc(id).delete();
     state.managers = state.managers.filter(m => m.id !== id);
     renderManagerList();
@@ -84,7 +86,7 @@ function renderManagerList() {
         <input id="mpe-${m.id}" type="email" placeholder="новый email"
           style="flex:1.4;border:1px solid var(--b-soft);border-radius:var(--r-sm);padding:0.3rem 0.5rem;font-size:0.72rem;color:var(--t-main);background:#fff;outline:none;min-width:0;"
           onkeydown="if(event.key==='Enter')saveMgrCreds('${m.id}')">
-        <input id="mpp-${m.id}" type="text" placeholder="новый пин"
+        <input id="mpp-${m.id}" type="text" placeholder="старый сайт · PIN"
           style="flex:1;border:1px solid var(--b-soft);border-radius:var(--r-sm);padding:0.3rem 0.5rem;font-size:0.72rem;color:var(--t-main);background:#fff;outline:none;min-width:0;"
           onkeydown="if(event.key==='Enter')saveMgrCreds('${m.id}')">
         <button class="btn-xs prim" onclick="saveMgrCreds('${m.id}')" title="Сохранить">💾</button>

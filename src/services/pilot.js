@@ -14,6 +14,13 @@ export function startPilot({pilot, session}) {
     notice.hidden = true;
     document.getElementById('app-screen').prepend(notice);
   }
+  function showNews(){
+    const el=document.getElementById('swap-news');
+    const text=[...(pilot.awaiting||[]).map(d=>d+' · '+pilot.config.month+' · Ждём решения менеджера'),...(pilot.notices||[]).slice().reverse()];
+    el.hidden=!text.length;
+    el.textContent=text.join('\n');
+  }
+  showNews();
   let queue = Promise.resolve();
   function send(command) {
     const period = pilot.config.key;
@@ -33,21 +40,23 @@ export function startPilot({pilot, session}) {
       }
       if (!data.pilot) throw Error(data.error||'conflict');
       pilot = data.pilot;
+      showNews();
       document.dispatchEvent(new Event('hiv-calendar'));
       for (const update of listeners) update();
       if (pilot.work) notice.hidden = true;
       else notice.textContent = 'Тестовый график · отдельно от ресторана';
     });
-    queue = task.catch(() => { notice.hidden=false; notice.textContent = 'Не удалось обновить данные. Проверь соединение.'; });
+    queue = task.catch(e => { if(['no_manager','conflict'].includes(e.message))return; notice.hidden=false; notice.textContent = 'Не удалось обновить данные. Проверь соединение.'; });
     return task;
   }
   function rows(name) {
     switch (name) {
       case 'events': return Object.fromEntries((pilot.events||[]).map(e=>[e.id,e]));
       case 'config': return {main:pilot.config};
+      case 'managers': return Object.fromEntries((pilot.managers||[]).map(m=>[m.id,m]));
       case 'employees': return Object.fromEntries(pilot.employees.map(e=>[e.id,e]));
       case 'schedules': return {
-        [pilot.config.key]:{cells:pilot.cells,managers:{}},
+        [pilot.config.key]:{cells:pilot.cells,managers:pilot.managerCells||{}},
         ...(pilot.nextCells ? {[pilot.config.nextPeriod.key]:{cells:pilot.nextCells}} : {})
       };
       case 'swapRequests': return Object.fromEntries(pilot.requests.map(r=>[r.id,r]));
@@ -89,6 +98,11 @@ export function startPilot({pilot, session}) {
     };
   }
   usePilot({isWork:pilot.work===true,get wishConfig(){return pilot.wishConfig;}, get birthdays(){return pilot.birthdays;},collection,isPilot:true,
+    createEvent:event=>send({action:'createEvent',event}),
+    hasDutyManager:day=>!pilot.staffedDays||pilot.staffedDays.includes(day),
+    get reviews(){return pilot.manager?pilot.requests:[];},
+    get month(){return pilot.config.month;},
+    decide:(id,action)=>send({id,action}),
     async book(event,name){
       await send({action:'book',id:event.id,sheetUrl:event.sheetUrl,name});
       return pilot.events.find(e=>e.id===event.id);
@@ -99,7 +113,7 @@ export function startPilot({pilot, session}) {
     },
     async reply(id,action) {
     try { await send({id,action}); }
-    catch { if (session) alert('Проверь соединение и актуальность заявки.'); }
+    catch { if(session) alert(e.message==='no_manager'?'На этот день пока не назначен менеджер. Попробуй позже.':'Проверь соединение и актуальность заявки.'); }
   }});
   const refresh = () => {
     if (!document.hidden && session) send({action:'read'}).catch(()=>{});

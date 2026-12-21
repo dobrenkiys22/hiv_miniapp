@@ -1,14 +1,22 @@
+import { db } from '../services/firebase.js';
+import { renderReviews } from './reviews.js';
 import { exitProfile } from '../core/session.js';
 import { EMPLOYEES } from '../services/employees.js';
 import { state } from '../core/state.js';
 import { DAYS_RU, MONTHS_RU_GEN } from '../utils/months.js';
 import { loadMgrSchedule } from './schedule.js';
 import { renderMgrTasksTab } from './tasks.js';
-import { renderMgrEventsTab, renderMgrMiniEvents } from './events.js';
+import { setupEvents, renderMgrEventsTab, renderMgrMiniEvents } from './events.js';
 export { loginManager, doManagerLogout };
 
 function loginManager(mgr) {
   state.currentManager = mgr;
+  setupEvents();
+  if(db.isWork){
+    const refresh=()=>{ renderReviews(); loadMgrSchedule(); renderMgrEventsTab(); };
+    document.addEventListener('hiv-calendar',refresh);
+    renderReviews();
+  }
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('app-screen').style.display = 'none';
   document.getElementById('manager-app-screen').style.display = '';

@@ -25,7 +25,7 @@ export function accessService(store, secret, clock=Date.now,sheets,indexKey) {
   const grant=(s,key,now)=>{
     const link=s.links[key];
     if(active(s,link)?.work) return workspace(store,s,link.id,now).then(result=>result.pilot?{
-      profiles:[createHash('sha256').update('employee:'+link.id).digest('hex')],
+      profiles:[createHash('sha256').update((result.pilot.manager?'manager:':'employee:')+link.id).digest('hex')],
       session:session(key,link,now),pilot:result.pilot
     }:deny);
     return {profiles:[createHash('sha256').update('employee:'+link.id).digest('hex')],
@@ -35,7 +35,16 @@ export function accessService(store, secret, clock=Date.now,sheets,indexKey) {
     const key=mac('tg:'+id);
     for(let i=0;i<5;i++){
       const s=await store.read(),now=clock();
-      if(s.links[key]) return active(s,s.links[key])?grant(s,key,now):deny;
+      if(s.links[key]) {
+        const link=s.links[key];
+        const account=active(s,link);
+        if(!account)return deny;
+        if(account.work && Number.isSafeInteger(id) && id>0 && link.chatId!==id){
+          link.chatId=id;
+          if(!await store.save(s))continue;
+        }
+        return grant(s,key,now);
+      }
       if(pin===undefined)return {pending:true};
       if(!validPin(pin))return deny;
       for(const [k,v] of Object.entries(s.attempts))if(v.until<=now)delete s.attempts[k];
@@ -55,7 +64,7 @@ export function accessService(store, secret, clock=Date.now,sheets,indexKey) {
         const fresh=await store.read();
         if(fresh.links[key]||Object.values(fresh.links).some(v=>v.id===match.id))return deny;
         if(!fresh.roster.some(a=>a.active&&a.id===match.id&&a.hash===match.hash))return deny;
-        fresh.links[key]={id:match.id,nonce:randomBytes(16).toString('hex')};
+        fresh.links[key]={id:match.id,...(match.work&&Number.isSafeInteger(id)&&id>0?{chatId:id}:{}),nonce:randomBytes(16).toString('hex')};
         delete fresh.attempts[key];
         if(await store.save(fresh))return grant(fresh,key,clock());
       }

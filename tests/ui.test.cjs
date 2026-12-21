@@ -708,3 +708,33 @@ test('PIN explains invalid input and blocks repeated submissions while waiting',
   await p.getByText(/Неверный PIN/).waitFor();
   assert.equal(await field.isEnabled(),true);
 });
+
+test('Менеджер входит по PIN, согласует заявку и публикует встречу через сервер',async t=>{
+  const p=await open(t,false,{pending:true});
+  const headers={'Access-Control-Allow-Origin':'https://app.test'};
+  const pilot={work:true,manager:true,self:'m',managers:[{id:'m',name:'Тест'}],managerCells:{m:{days:{3:'У'}}},
+    config:{year:2030,month:'август',periodStart:1,periodEnd:15,key:'2030_август_1-15'},
+    cells:{a:{days:{3:'В'}}},employees:[{id:'a',name:'Анна'}],events:[],
+    requests:[{id:'r',day:3,type:'give',fromEmployeeName:'Анна',toEmployeeName:'Борис',fromShift:'В'}]};
+  const profiles=[require('node:crypto').createHash('sha256').update('manager:m').digest('hex')];
+  await p.route('**/telegram/bind',route=>route.fulfill({headers,json:{pilot,profiles,session:'test'}}));
+  await p.route('**/pilot/action',route=>{
+    const {command}=route.request().postDataJSON();
+    if(command.action==='approve'&&command.id==='r')pilot.requests=[];
+    if(command.action==='createEvent')pilot.events.push({...command.event,id:'meeting',date:command.event.sortKey});
+    return route.fulfill({headers,json:{pilot}});
+  });
+  await p.getByLabel('PIN',{exact:true}).fill('81746293');
+  await p.click('#access-actions button');
+  await p.click('#mgr-review-list button:last-child');
+  await p.getByText('График обновлён',{exact:true}).waitFor();
+  await p.click('#mgr-tab-bar button[onclick^="switchMgrTab(\'events\'"]');
+  await p.click('#mgr-create summary');
+  await p.fill('#mgr-ev-title','Планёрка');
+  await p.fill('#mgr-ev-date','2030-08-03');
+  await p.fill('#mgr-event-form [name=time]','15:00');
+  await p.selectOption('#mgr-event-form [name=mode]','internal');
+  await p.click('#mgr-event-form button');
+  await p.locator('#mgr-events-list summary').filter({hasText:'Планёрка'}).waitFor();
+  assert.equal(await p.evaluate(()=>window.readAttempts),0);
+});

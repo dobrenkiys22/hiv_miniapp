@@ -1,3 +1,5 @@
+import {dutyManagers,publishEvent} from './manager.mjs';
+import {notify} from './notify.mjs';
 import {randomUUID} from 'node:crypto';
 import {eventView,respond} from './responses.mjs';
 import {validWish} from './pilot-data.mjs';
@@ -33,7 +35,9 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
   const account=s.roster.find(a=>a.id===self&&a.active&&a.work===true);
   if(!account)return {error:'denied'};
   const [settings,staff]=await Promise.all([store.getDoc('config/main'),store.staff()]);
-  const people=s.roster.filter(a=>a.work===true&&a.active&&Object.hasOwn(staff,a.id)).map(({id})=>{
+  const manager=account.role==='manager';
+  const managers=s.roster.filter(a=>a.active&&a.work&&a.role==='manager');
+  const people=s.roster.filter(a=>a.role!=='manager'&&a.work===true&&a.active&&Object.hasOwn(staff,a.id)).map(({id})=>{
     const row=staff[id];
     const person={id,name:text(row.name),dept:text(row.dept),sub:text(row.sub)};
     if(!person.name||!/^[-\w]+$/.test(id))throw Error('Invalid profile');
@@ -44,7 +48,7 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
     return person;
   });
   const me=people.find(e=>e.id===self);
-  if(!me)return {error:'denied'};
+  if(!manager&&!me)return {error:'denied'};
   const w=period(settings.data);
   const deadline=settings.data.wishDeadline;
   // The roster is signed off by the owner. Never guess a schedule from a demo period.
@@ -53,7 +57,7 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
   const next=cfg===prior?w:settings.data.nextPeriod?.published?period(settings.data.nextPeriod):null;
   const wishId='wishes/'+w.key+'_'+self;
   const [schedule,wish,future]=await Promise.all([store.getDoc('schedules/'+cfg.key),
-    store.getDoc(wishId),next?store.getDoc('schedules/'+next.key):null]);
+    manager?null:store.getDoc(wishId),next?store.getDoc('schedules/'+next.key):null]);
   if(!schedule?.data.cells)throw Error('Missing published schedule');
   const cells=publicCells(schedule.data.cells,people,cfg);
   const rawWish=wish?.data;
@@ -64,8 +68,8 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
     ? Date.parse(deadline+'+03:00'):NaN;
   const wishConfig={...w,wishDeadline:new Date(Number.isFinite(cutoff)?cutoff:0).toISOString()};
   if(future?.data.cells)cfg.nextPeriod={...next,published:true};
-  const nextCells=cfg.nextPeriod?publicCells(future.data.cells,[me],next):null;
-  const requests=(s.work?.requests||[]).filter(r=>r.schedId===cfg.key&&dateOf(cfg,r.day+1)>now);
+  const nextCells=cfg.nextPeriod&&!manager?publicCells(future.data.cells,[me],next):null;
+
   const available=(id,d)=>!(staff[id]?.vacationDays||[]).includes(d);
   const shift=(id,d)=>cells[id]?.days[d]||'off';
   const runner=id=>staff[id]?.dept?.toLowerCase().includes('ран');
@@ -75,13 +79,51 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
       shift(r.fromEmployeeId,r.day)===r.fromShift&&
       (r.type==='give'?shift(id,r.day)==='off':r.toEmployeeId===id&&shift(id,r.day)===r.toShift);
   }
+  const duty=d=>dutyManagers(managers,schedule.data.managers,d);
+  const reviewable=r=>r.status==='review'&&eligible(r,r.toEmployeeId);
+  const participants=r=>[r.fromEmployeeId,r.toEmployeeId];
+  const requests=(s.work?.requests||[]).filter(r=>r.schedId===cfg.key&&dateOf(cfg,r.day+1)>now&&
+    (r.status==='review'?reviewable(r):people.some(a=>eligible(r,a.id)&&!r.declined?.includes(a.id))));
+  const pending=requests.filter(reviewable);
   const view=()=>({pilot:{work:true,self,config:cfg,wishConfig,employees:people,cells,nextCells,wish:saved,
     events:eventView(s,self,now),birthdays:Object.values(s.calendar?.birthdays||{}),
-    requests:requests.filter(r=>eligible(r,self))}});
+    ...(manager?{manager:true,managers:managers.map(({id,name})=>({id,name})),
+      managerCells:publicCells(schedule.data.managers||{},managers,cfg)}:{}),
+    notices:(s.work?.notices||[]).filter(n=>n.id===self&&n.until>now&&!n.requestId).slice(-5).map(n=>n.text),
+    staffedDays:Array.from({length:cfg.periodEnd-cfg.periodStart+1},(_,i)=>cfg.periodStart+i).filter(d=>duty(d).length),
+    awaiting:manager?[]:pending.filter(r=>participants(r).includes(self)).map(r=>r.day),
+    requests:manager?pending.filter(r=>duty(r.day).includes(self)):
+      requests.filter(r=>r.status==='pending'&&eligible(r,self)&&!r.declined?.includes(self)).map(({declined,...r})=>r)}});
   if(cmd.action==='read')return view();
   if(cmd.period!==cfg.key)return conflict;
   const writes=[];
-  if(cmd.action==='wish'){
+  if(manager){
+    if(cmd.action==='createEvent'){
+      if(!publishEvent(s,cmd.event,account,now))return conflict;
+    }else{
+      const r=pending.find(x=>x.id===cmd.id);
+      if(!r||!duty(r.day).includes(self)||!['approve','reject'].includes(cmd.action))return conflict;
+      const d=r.day, raw=schedule.data.cells;
+      const approved=cmd.action==='approve';
+      const ids=participants(r);
+      if(approved){
+        const from=raw[r.fromEmployeeId],to=raw[r.toEmployeeId]??={};
+        for(const field of ['days','zones']){
+          const a=from[field]??={}, b=to[field]??={};
+          const old=a[d];
+          if(r.type==='swap'&&b[d]&&b[d]!=='off')a[d]=b[d];else delete a[d];
+          if(old)b[d]=old;else delete b[d];
+        }
+        writes.push({path:'schedules/'+cfg.key,version:schedule.version,data:{cells:raw},mask:['cells']});
+      }
+      s.work.requests=requests.filter(x=>x!==r&&(!approved||x.day!==d||!participants(x).some(id=>ids.includes(id))));
+      s.work.notices=(s.work.notices||[]).filter(n=>n.requestId!==r.id);
+      for(const id of ids){
+        const after=raw[id]?.days?.[d];
+        notify(s,[id],d+' · '+cfg.month+' · '+(approved?'Менеджер подтвердил замену. Теперь у тебя '+(!after||after==='off'?'выходной':after)+'.':'Менеджер отклонил замену. График без изменений.'),now);
+      }
+    }
+  }else if(cmd.action==='wish'){
     const v=cmd.wish;
     if(!Number.isFinite(cutoff)||now>=cutoff||v?.period!==w.key||!validWish(v,w))return conflict;
     const {offDays,strictDays,dayComments,dayShifts,comment}=v;
@@ -104,30 +146,32 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
     const d=cmd.day, other=cmd.action==='swap'?people.find(a=>a.id===cmd.to):null;
     if(!Number.isInteger(d)||d<cfg.periodStart||d>cfg.periodEnd||dateOf(cfg,d+1)<=now||
       shift(self,d)==='off'||!available(self,d)||requests.some(r=>r.day===d&&r.fromEmployeeId===self))return conflict;
+    if(!duty(d).length)return {error:'no_manager'};
+    if(pending.some(r=>r.day===d&&participants(r).some(id=>id===self||id===other?.id)))return conflict;
     const r={id:randomUUID(),day:d,type:cmd.action,status:'pending',schedId:cfg.key,
       fromEmployeeId:self,fromEmployeeName:me.name,fromShift:shift(self,d),
       toEmployeeId:other?.id||null,toEmployeeName:other?.name||null,toShift:other?shift(other.id,d):null};
     if(cmd.action==='swap'&&(!other||r.toShift==='off'))return conflict;
     if(!people.some(a=>eligible(r,a.id)))return conflict;
     requests.push(r);
-    s.work={requests};
+    s.work={...s.work,requests};
   }else if(['accepted','declined'].includes(cmd.action)){
-    const r=requests.find(r=>r.id===cmd.id&&eligible(r,self));
+    const r=requests.find(r=>r.id===cmd.id&&r.status==='pending'&&eligible(r,self)&&!r.declined?.includes(self));
     if(!r)return conflict;
     if(cmd.action==='accepted'){
-      const d=r.day, raw=schedule.data.cells;
-      const from=raw[r.fromEmployeeId],to=raw[self]??={};
-      for(const field of ['days','zones']){
-        const a=from[field]??={}, b=to[field]??={};
-        const old=a[d];
-        if(b[d]&&b[d]!=='off')a[d]=b[d];else delete a[d];
-        if(old)b[d]=old;else delete b[d];
-      }
-      writes.push({path:'schedules/'+cfg.key,version:schedule.version,data:{cells:raw},mask:['cells']});
-      s.work={requests:requests.filter(x=>x.day!==d||![x.fromEmployeeId,x.toEmployeeId].some(id=>id===self||id===r.fromEmployeeId))};
-    }else if(r.type==='swap')s.work={requests:requests.filter(x=>x!==r)};
-    else return conflict;
+      const ids=duty(r.day);
+      if(!ids.length)return {error:'no_manager'};
+      if(pending.some(x=>x.day===r.day&&participants(x).some(id=>id===self||id===r.fromEmployeeId)))return conflict;
+      Object.assign(r,{status:'review',toEmployeeId:self,toEmployeeName:me.name,toShift:shift(self,r.day)});
+      delete r.declined;
+      notify(s,ids,r.day+' · '+cfg.month+' · '+r.fromEmployeeName+' ('+r.fromShift+') и '+me.name+
+        ' ('+(r.type==='give'?'выходной':r.toShift)+'). Согласуй замену на главной странице HiV.',now,r.id);
+    }else if(r.type==='swap')s.work.requests=requests.filter(x=>x!==r);
+    else (r.declined??=[]).push(self);
   }else return conflict;
+  // A rejection also requires the manager to still be on duty at commit time.
+  if(cmd.action==='reject')
+    writes.push({path:'schedules/'+cfg.key,version:schedule.version,data:{cells:schedule.data.cells},mask:['cells']});
   if(!await store.commitWork(s,writes))return conflict;
   return workspace(store,s,self,now);
 }

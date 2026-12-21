@@ -23,6 +23,7 @@
 <link rel="stylesheet" href="./src/modules/schedule/schedule.css">
 <link rel="stylesheet" href="./src/styles/login.css">
 <link rel="stylesheet" href="./src/modules/aji/aji.css">
+<link rel="stylesheet" href="./src/manager/tools.css">
 </head>
 <body>
 
@@ -156,6 +157,7 @@
         </div>
 
         <!-- Входящие запросы на обмен -->
+        <div id="swap-news" role="status" hidden></div>
         <div id="swap-requests-section"></div>
 
         <!-- DOW header + grid -->
@@ -385,6 +387,11 @@
       </div>
       <button onclick="doManagerLogout()" style="background:none;border:1px solid rgba(255,255,255,0.15);border-radius:10px;color:rgba(255,255,255,0.4);font-size:0.7rem;padding:0.35rem 0.65rem;cursor:pointer;margin-top:3px;white-space:nowrap;">Выйти</button>
     </div>
+    <section class="section" id="mgr-review" hidden>
+      <div class="s-label">Согласование смен</div>
+      <div id="mgr-review-list"></div>
+      <div id="mgr-review-status" role="status"></div>
+    </section>
     <div class="section">
       <div class="s-label">Моя следующая смена</div>
       <div id="mgr-next-shift-container">
@@ -459,19 +466,24 @@
   <div class="tab-content" id="tab-mgr-events" style="display:none;">
     <div class="greeting-block"><div class="greeting-line">События</div></div>
     <div class="section">
-      <div class="s-label">Добавить событие</div>
-      <div class="card" style="padding:1rem;">
-        <input id="mgr-ev-title" class="login-input" type="text" placeholder="Название события" maxlength="80" style="margin-bottom:0.5rem;font-size:0.85rem;">
-        <textarea id="mgr-ev-desc" placeholder="Описание (необязательно)" maxlength="400" style="width:100%;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:10px;color:#fff;font-size:0.82rem;padding:0.65rem 0.8rem;resize:none;height:80px;box-sizing:border-box;margin-bottom:0.5rem;font-family:inherit;outline:none;"></textarea>
-        <input id="mgr-ev-date" class="login-input" type="date" style="margin-bottom:0.5rem;font-size:0.85rem;color-scheme:dark;">
-        <input id="mgr-ev-link" class="login-input" type="url" placeholder="Ссылка (необязательно)" style="margin-bottom:0.65rem;font-size:0.85rem;">
-        <label style="display:flex;align-items:center;gap:0.55rem;margin-bottom:0.75rem;cursor:pointer;font-size:0.82rem;color:rgba(255,255,255,0.7);">
-          <input type="checkbox" id="mgr-ev-allowrsvp" style="width:18px;height:18px;accent-color:#27ae60;cursor:pointer;flex-shrink:0;">
-          Разрешить запись (сотрудники смогут отметить «Приду» / «Не приду»)
-        </label>
-        <button onclick="addManagerEvent()" style="width:100%;background:#F54029;border:none;border-radius:12px;color:#fff;font-size:0.9rem;font-weight:700;padding:0.75rem;cursor:pointer;">Добавить событие</button>
-        <div id="mgr-ev-status" style="margin-top:0.5rem;font-size:0.8rem;color:rgba(255,255,255,0.5);text-align:center;"></div>
-      </div>
+      <details class="card" id="mgr-create">
+        <summary>Создать событие</summary>
+        <form id="mgr-event-form">
+          <label>Название<input name="title" id="mgr-ev-title" required maxlength="100" placeholder="Например, дегустация меню"></label>
+          <label>Формат<select name="type"><option value="corp">Встреча команды</option><option value="training">Обучение</option><option value="sport">Спорт</option><option value="fun">Досуг</option></select></label>
+          <div class="mgr-pair">
+            <label>Дата<input name="sortKey" id="mgr-ev-date" type="date" required></label>
+            <label>Время (МСК)<input name="time" type="time" required></label>
+          </div>
+          <label>Место<input name="place" maxlength="120" placeholder="Зал или адрес"></label>
+          <label>Описание<textarea name="desc" id="mgr-ev-desc" maxlength="600" rows="3" placeholder="Что будет и как подготовиться"></textarea></label>
+          <label>Запись<select name="mode"><option value="none">Без записи</option><option value="internal">Ответ в HiV</option><option value="sheet">Google Таблица</option></select></label>
+          <label hidden>Ссылка на таблицу<input id="mgr-ev-link" name="sheetUrl" type="url" disabled placeholder="https://docs.google.com/spreadsheets/…"></label>
+          <p>Событие появится в общем календаре сотрудников.</p>
+          <button type="submit" class="login-btn">Опубликовать</button>
+        </form>
+      </details>
+      <div id="mgr-ev-status" role="status"></div>
     </div>
     <div class="section" style="margin-top:1rem;">
       <div class="s-label">Ближайшие события</div>

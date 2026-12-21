@@ -109,6 +109,8 @@ export function welcome(id) {
     }
     if (mode === 'swap' && preview && find('#swap-sheet-content .swap-empty'))
       message = 'На этот день нет подходящих коллег. В другой день выбери из списка того, с кем хочешь поменяться, и отправь запрос. Смены поменяются после согласия коллеги.';
+    if (preview && (mode==='swap'||mode==='give') && find('#swap-sheet-content .no-duty'))
+      message = 'На эту дату пока нет менеджера. Когда его назначат, вы с коллегой сможете договориться о замене. График изменится после решения менеджера.';
     if (get('copy').textContent !== message) get('copy').textContent = message;
     const scroller = target.closest('.ev-modal-scroll, .tab-content');
     const h = tour.clientHeight, w = tour.clientWidth;
