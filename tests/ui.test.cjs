@@ -119,6 +119,7 @@ async function open(t, admin = false, options = {}) {
 
 async function login(page) {
   await page.waitForSelector('#app-screen');
+  if (await page.isVisible('#aji-tour')) await page.click('#aji-close');
 }
 
 test('Вне Telegram и до подтверждения привязки нет чтения базы', async t => {
@@ -137,6 +138,7 @@ test('Выбор ограничен разрешёнными карточкам�
   assert.equal(await p.getByText(/Ева Тест/).count(), 0);
   await p.getByRole('button',{name:/Менеджер/}).click();
   await p.waitForSelector('#manager-app-screen');
+  assert.equal(await p.isVisible('#aji-tour'),false);
   await p.reload();
   await p.waitForSelector('#manager-app-screen');
   await p.click('[onclick="doManagerLogout()"]');
@@ -535,12 +537,9 @@ test('Пожелания: поиск, группы, общий коммента�
 
 test('Аджи проводит экскурсию, запоминает выбор и даёт повторить подсказки', async t => {
   const p = await open(t);
-  await login(p);
-  await p.waitForSelector('#aji-skip');
+  await p.waitForSelector('#aji-tour[open]');
   await p.setViewportSize({ width: 320, height: 568 });
-  await p.click('#aji-skip');
-  assert.equal(await p.isVisible('#aji-skip'), false);
-  await p.click('#aji-start');
+  assert.match(await p.innerText('#aji-copy'),/Я Аджи/);
   for (let i=0; i<20; i++) {
     const tab = i<4 ? 'home' : i<10 ? 'sched' : i<16 ? 'wishes' : i<19 ? 'events' : 'home';
     assert.equal(await p.getAttribute('#app-screen .tb-item.active', 'data-aji-tab'), tab);
@@ -560,7 +559,8 @@ test('Аджи проводит экскурсию, запоминает выб�
   assert.deepEqual(await p.evaluate(() => window.testData.wishes), {});
   assert.equal(await p.isVisible('#aji-tour'), false);
   await p.reload();
-  await login(p);
+  await p.waitForSelector('#app-screen');
+  assert.equal(await p.isVisible('#aji-tour'), false);
   assert.equal(await p.isVisible('#aji-skip'), false);
   await p.emulateMedia({ reducedMotion: 'reduce' });
   assert.equal(await p.locator('#aji-welcome .aji-face').evaluate(e => getComputedStyle(e).animationName), 'none');
@@ -670,7 +670,9 @@ test('Рабочий вход через Telegram показывает дека�
   await p.route('**/telegram/bind',route=>route.fulfill({headers:{'Access-Control-Allow-Origin':'https://app.test'},json:{pilot,profiles,session:'mock'}}));
   await p.getByLabel('PIN',{exact:true}).fill('81746293');
   await p.click('#access-actions button');
-  await login(p);
+  await p.waitForSelector('#aji-tour[open]');
+  assert.equal(await p.innerText('#aji-progress'),'1 / 20');
+  await p.click('#aji-close');
   assert.equal(await p.isVisible('#anon-card'),true);
   assert.equal(await p.getByText(/Тестовый график/).count(),0);
   await p.click('[data-aji-tab="sched"]');

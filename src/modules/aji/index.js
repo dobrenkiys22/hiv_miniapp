@@ -25,7 +25,12 @@ export function welcome(id) {
     start.textContent = 'Подсказки Аджи';
     try { localStorage.setItem(key, '1'); } catch {}
   }
-  try { if (localStorage.getItem(key)) compact(); } catch {}
+  // Keep the manual invitation if this WebView blocks persistent storage.
+  let firstVisit = false;
+  try {
+    firstVisit = !localStorage.getItem(key);
+    if (!firstVisit) compact();
+  } catch {}
 
   function clearPreview() {
     preview?.classList.remove('open');
@@ -191,4 +196,5 @@ export function welcome(id) {
   get('next').onclick = () => step < steps.length - 1 ? show(step+1) : stop();
   get('back').onclick = () => show(step-1);
   get('close').onclick = stop;
+  if (firstVisit && typeof tour.showModal === 'function') start.click();
 }
