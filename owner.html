@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>ХиВ · Проверка входа владельца</title>
+<style>
+*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;min-height:100vh;background:#f4efe8;color:#34171d;font:17px/1.5 system-ui}
+main{width:min(92%,460px);padding:32px;border-radius:22px;background:white}h1{font-size:26px;margin:12px 0}
+strong{color:#812536}button{font:inherit;background:#812536;border:0;border-radius:12px;color:white;padding:12px 20px;cursor:pointer}
+button:disabled{opacity:.55}p{overflow-wrap:anywhere}
+</style>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+</head>
+<body><main>
+<strong>ХиВ · Админка</strong>
+<h1>Проверка входа владельца</h1>
+<p id="status" role="status">Подключаем Google…</p>
+<button id="signin" disabled>Войти через Google</button>
+<button id="signout" hidden>Сменить аккаунт</button>
+<p><small>Проверка не даёт прав администратора. График и данные сотрудников здесь не загружаются.</small></p>
+</main>
+<script type="module">
+import {firebaseConfig} from './src/services/config.js';
+const status = document.getElementById('status');
+const signin = document.getElementById('signin');
+const signout = document.getElementById('signout');
+try {
+  const auth = firebase.initializeApp(firebaseConfig).auth();
+  auth.onAuthStateChanged(user => {
+    signin.disabled = false;
+    signin.hidden = !!user;
+    signout.hidden = !user;
+    status.textContent = !user ? 'Выбери Google-аккаунт владельца проекта Firebase.' :
+      user.emailVerified && user.providerData.some(p => p.providerId === 'google.com')
+      ? 'Вход подтверждён для ' + user.email + '. Можно закрыть страницу.'
+      : 'Смени аккаунт и войди через Google.';
+  });
+  signin.onclick = async () => {
+    signin.disabled = true;
+    const provider = new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({prompt:'select_account'});
+    try { await auth.signInWithPopup(provider); }
+    catch (error) {
+      status.textContent = 'Не удалось войти. Проверь разрешение на всплывающие окна и настройки Google в Firebase. ' + (error.code || '');
+    } finally { signin.disabled = false; }
+  };
+  signout.onclick = () => auth.signOut();
+} catch {status.textContent = 'Не удалось загрузить Firebase. Проверь соединение и обнови страницу.';}
+</script></body>
+</html>
