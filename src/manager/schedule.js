@@ -1,6 +1,6 @@
 import { DOW } from '../modules/schedule/table.js';
 import { db } from '../services/firebase.js';
-import { MONTHS_RU } from '../utils/months.js';
+import { MONTHS_RU, scheduleToday } from '../utils/months.js';
 import { state } from '../core/state.js';
 import { renderMyStripFirebase } from '../modules/schedule/personal.js';
 export { loadMgrSchedule };
@@ -38,15 +38,13 @@ async function loadMgrSchedule() {
     const zones = mgrData.zones || {};
     if (cont) {
       cont.innerHTML = `<div class="section"><div class="s-label">${month} ${year} (${periodStart}–${periodEnd})</div><div id="mgr-strip" class="day-grid"></div></div>`;
-      const dowFn = (d) => { const dt = new Date(year, monthIdx, d); return DOW[dt.getDay()]; };
-      renderMyStripFirebase('mgr-strip', days, zones, dowFn, periodStart, periodEnd);
+      const dowFn = (d) => { const dt = new Date(year, monthIdx, d); return dt.getDay(); };
+      renderMyStripFirebase('mgr-strip', days, zones, dowFn, periodStart, periodEnd, year, monthIdx);
     }
     if (nextShiftCont) {
-      const today = new Date().getDate();
-      const todayMonth = new Date().getMonth();
-      const isSameMonth = todayMonth === monthIdx;
+      const today = scheduleToday(year, monthIdx);
       let nextDay = null;
-      for (let d = isSameMonth ? Math.max(today, periodStart) : periodStart; d <= periodEnd; d++) {
+      for (let d = Math.max(today, periodStart); d <= periodEnd; d++) {
         if (days[String(d)] && days[String(d)] !== 'В') { nextDay = d; break; }
       }
       if (nextDay) {

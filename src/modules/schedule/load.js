@@ -1,7 +1,7 @@
 import { renderFullTable } from './table.js';
 import { renderNextShiftComposition } from './team.js';
 import { db } from '../../services/firebase.js';
-import { MONTHS_RU } from '../../utils/months.js';
+import { MONTHS_RU, scheduleToday } from '../../utils/months.js';
 import { state } from '../../core/state.js';
 import { renderMyStripFirebase } from './personal.js';
 import { renderNextShift, renderMiniEvents } from '../home/index.js';
@@ -33,21 +33,9 @@ async function loadAndRenderSchedule(employeeDocId) {
     const schedId = `${year}_${month}_${periodStart}-${periodEnd}`;
 
     // Two-period logic
-    const todayForPeriod = new Date().getDate();
-    const todayMonth = new Date().getMonth(); // 0-indexed
-    const curMonthIdx = MONTHS_RU[month.toLowerCase()] ?? todayMonth;
-    let showNextPeriod = null;
-    if (nextPeriod && nextPeriod.published) {
-      const npMonthIdx = MONTHS_RU[(nextPeriod.month||'').toLowerCase()] ?? -1;
-      // Next period is in the future: show both if today < nextPeriod.periodStart (same month)
-      // or if current month hasn't ended yet and next period is in a different month
-      const sameMonth = npMonthIdx === curMonthIdx;
-      const nextStarted = sameMonth ? (todayForPeriod >= nextPeriod.periodStart) : (todayMonth >= npMonthIdx || (todayMonth > curMonthIdx));
-      if (!nextStarted) {
-        showNextPeriod = nextPeriod; // show both
-      }
-      // If next period has started, don't show current (admin should update config.main)
-    }
+    const nextMonthIdx = MONTHS_RU[nextPeriod?.month?.toLowerCase()];
+    const showNextPeriod = nextPeriod?.published && nextMonthIdx !== undefined &&
+      scheduleToday(nextPeriod.year, nextMonthIdx) < nextPeriod.periodStart ? nextPeriod : null;
 
     const labelEl = document.getElementById('sched-period-label');
     const empName = state.currentEmployee ? state.currentEmployee.name : '';
@@ -60,13 +48,14 @@ async function loadAndRenderSchedule(employeeDocId) {
       // Сохраняем для функции обмена сменами
       state._swapSchedCells = cells;
       state._swapSchedManagerData = snapData.managers || {};
+      if (state._swapSchedId !== schedId) state._selectedCompositionDay = null;
       state._swapSchedId = schedId;
       state._swapSchedMeta = { year, monthIdx, periodStart, periodEnd, month };
       const empData = cells[employeeDocId] || {};
       const days = empData.days || {};
       const zones = empData.zones || {};
       function dowFn(d) { return new Date(year, monthIdx, d).getDay(); }
-      renderMyStripFirebase('my-strip', days, zones, dowFn, periodStart, periodEnd);
+      renderMyStripFirebase('my-strip', days, zones, dowFn, periodStart, periodEnd, year, monthIdx);
       renderNextShift(days, year, monthIdx, periodStart, periodEnd);
       // Next period rendering
       const npSection = document.getElementById('next-period-section');
@@ -78,13 +67,14 @@ async function loadAndRenderSchedule(employeeDocId) {
         const npSchedId = `${showNextPeriod.year}_${showNextPeriod.month}_${showNextPeriod.periodStart}-${showNextPeriod.periodEnd}`;
         if (db) {
           db.collection('schedules').doc(npSchedId).get().then(npSnap => {
+            if (state._swapSchedId !== schedId) return;
             const npCells = npSnap.exists ? (npSnap.data().cells || {}) : {};
             const npEmpData = npCells[employeeDocId] || {};
             const npDays = npEmpData.days || {};
             const npZones = npEmpData.zones || {};
             const npMonthIdx = MONTHS_RU[(showNextPeriod.month||'').toLowerCase()] ?? 8;
             function npDowFn(d) { return new Date(showNextPeriod.year, npMonthIdx, d).getDay(); }
-            renderMyStripFirebase('my-strip-next', npDays, npZones, npDowFn, showNextPeriod.periodStart, showNextPeriod.periodEnd);
+            renderMyStripFirebase('my-strip-next', npDays, npZones, npDowFn, showNextPeriod.periodStart, showNextPeriod.periodEnd, showNextPeriod.year, npMonthIdx);
           }).catch(e => console.warn('[HiV] next period load error:', e.message));
         }
       } else if (npSection) {

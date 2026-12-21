@@ -1,13 +1,15 @@
+import { scheduleToday } from '../../utils/months.js';
 import { zoneClass } from './table.js';
 import { state } from '../../core/state.js';
 export { renderMyStripFirebase };
 
 // Рендер сетки-календаря из Firebase-данных (без горизонтального скролла)
-function renderMyStripFirebase(containerId, days, zones, dowFn, startDay, endDay) {
+function renderMyStripFirebase(containerId, days, zones, dowFn, startDay, endDay, year, monthIdx) {
   const el = document.getElementById(containerId);
   if (!el) return;
-  const todayDate = new Date().getDate();
-  const vacSet = new Set(state.currentEmployee?.vacationDays || []);
+  const todayDate = scheduleToday(year, monthIdx);
+  const canSwap = containerId === 'my-strip';
+  const vacSet = new Set(canSwap ? state.currentEmployee?.vacationDays || [] : []);
   let html = '';
   // Ведущие пустые ячейки (Пн=0..Вс=6, getDay: 0=Вс)
   const firstDowJs = dowFn(startDay); // 0=Sun,1=Mon..6=Sat
@@ -35,7 +37,7 @@ function renderMyStripFirebase(containerId, days, zones, dowFn, startDay, endDay
       const zone = (zones && zones[d]) || v.split('/')[1] || null;
       const zc = zoneClass(zone);
       const rawShift = v.replace(/'/g, "\\'");
-      html += `<div class="day-card work${zc?' '+zc:''}${isToday?' today':''}" onclick="openSwapSheet(${d},'${rawShift}')">
+      html += `<div class="day-card work${zc?' '+zc:''}${isToday?' today':''}"${canSwap ? ` onclick="openSwapSheet(${d},'${rawShift}')"` : ''}>
         <div class="dc-num">${d}</div>
         <div class="dc-shift">${shift}${zone?`<div class="dc-zone">${zone}</div>`:''}</div></div>`;
     }

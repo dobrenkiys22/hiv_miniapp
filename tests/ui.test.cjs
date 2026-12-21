@@ -604,3 +604,28 @@ async function assertFeedbackSpot(p, selector) {
       bubble.bottom < spot.top;
   }, selector);
 }
+
+test('Декабрь и январь разделены, обмен доступен только для текущего графика', async t => {
+  const p = await open(t);
+  await login(p);
+  await p.clock.setFixedTime(new Date('2026-12-31T12:00:00Z'));
+  await p.evaluate(() => {
+    const nextPeriod = { year:2027, month:'январь',periodStart:1,periodEnd:15,published:true };
+    window.testData.config.main = { year:2026,month:'Декабрь',periodStart:16,periodEnd:31,nextPeriod };
+    window.testData.schedules['2026_Декабрь_16-31'] = {cells:{alice:{days:{31:'У'}}}};
+    window.testData.schedules['2027_январь_1-15'] = {cells:{alice:{days:{1:'В'}}}};
+  });
+  await p.click('[data-aji-tab="sched"]');
+  await p.waitForSelector('#my-strip-next .work');
+  assert.equal(await p.locator('#my-strip-next [onclick]').count(),0);
+  assert.equal(await p.innerText('#my-strip .today .dc-num'),'31');
+  await p.evaluate(() => {window.testData.config.main = window.testData.config.main.nextPeriod;});
+  await p.click('[data-aji-tab="sched"]');
+  await p.locator('#sched-period-label').filter({hasText:'январь'}).waitFor();
+  await p.click('[data-aji-tab="home"]');
+  await p.locator('#next-shift-container').filter({hasText:'ЗАВТРА'}).waitFor();
+  await p.clock.setFixedTime(new Date('2026-12-31T21:01:00Z'));
+  await p.click('[data-aji-tab="sched"]');
+  await p.waitForSelector('#my-strip .today');
+  assert.equal(await p.innerText('#my-strip .today .dc-num'),'1');
+});

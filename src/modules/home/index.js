@@ -1,3 +1,4 @@
+import { scheduleToday } from '../../utils/months.js';
 import { renderBirthdays } from './birthdays.js';
 import { EVENTS, fmtEvDate } from '../events/data.js';
 export { renderNextShift, renderBirthdays, renderMiniEvents, updateClock };
@@ -9,8 +10,7 @@ const DOW_FULL = ['Воскресенье','Понедельник','Вторн�
 function renderNextShift(days, year, monthIdx, periodStart, periodEnd) {
   const container = document.getElementById('next-shift-container');
   if (!container) return;
-  const now = new Date();
-  const today = now.getDate();
+  const today = scheduleToday(year, monthIdx);
   let nextDay = null, nextShift = null;
   for (let d = Math.max(today, periodStart); d <= periodEnd; d++) {
     const v = days[d];

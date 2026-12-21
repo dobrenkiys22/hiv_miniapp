@@ -1,3 +1,4 @@
+import { scheduleToday } from '../../utils/months.js';
 import { empGroup } from './table.js';
 import { EMPLOYEES } from '../../services/employees.js';
 import { state } from '../../core/state.js';
@@ -18,8 +19,7 @@ function renderNextShiftComposition(selectedDay) {
   const myDays  = myEmpData.days  || {};
   const myZones = myEmpData.zones || {};
 
-  const now = new Date();
-  const today = now.getDate();
+  const today = scheduleToday(year, monthIdx);
 
   // Find next working day (auto)
   let autoNextDay = null;
