@@ -1,3 +1,4 @@
+import { ownerLogin } from './auth.js';
 import { state } from './shared.js';
 import { initFb } from './firebase.js';
 import { showScr, hide, toast } from './ui.js';
@@ -9,10 +10,11 @@ export { boot, buildPeriodKey };
 /* ──────────────────────────────────────
    BOOT
    ────────────────────────────────────── */
-async function boot() {
+async function boot(loadMgr) {
   const ok = await initFb();
   if (!ok) return;
   try {
+    if (!await ownerLogin()) return;
     const cfgDoc = await state.db.collection('config').doc('main').get();
     if (!cfgDoc.exists) throw Error('Missing configuration');
     state.appCfg = cfgDoc.data();
@@ -43,8 +45,8 @@ async function boot() {
     document.querySelector('#loading .spinner').hidden = true;
     return;
   }
-  hide('loading');
-  showScr('screen-login');
+  state.isMgr = true;
+  await loadMgr();
 }
 
 function buildPeriodKey() {

@@ -8,10 +8,12 @@ before(async () => { browser = await chromium.launch({ channel: 'chrome' }); });
 after(async () => { await browser?.close(); });
 
 // Runs inside each fresh browser context. Never load the real Firebase SDK.
-function fakeFirebase({ peer, request, denied, outside }) {
+function fakeFirebase({ peer, request, denied, outside, guest, stranger }) {
   window.readAttempts = 0;
+  window.collectionsRead = [];
   if (!outside) window.Telegram = { WebApp: { initData:'signed-test', ready() {}, expand() {}, close() { localStorage.setItem('test-closed','yes'); } } };
   const data = window.testData = {
+    hivAccess: { owner: {uid:'owner'} },
     config: { main: { periodStart: 1, periodEnd: 15, month: 'август', year: 2030, managerPin: '3210' } },
     employees: { alice: { name: 'Алиса Тест', pin: '1234', dept: 'Зал', sub: 'Офики', order: 1, vacationDays: [3] } },
     managers: { bob: { name: 'Борис', password: '5678' } },
@@ -25,6 +27,7 @@ function fakeFirebase({ peer, request, denied, outside }) {
   if (request) data.swapRequests.example = request;
   function ref(name, id) {
     window.readAttempts++;
+    window.collectionsRead.push(name);
     if (denied) throw Error('permission-denied');
     const rows = data[name];
     if (!rows) throw Error(name);
@@ -58,7 +61,11 @@ function fakeFirebase({ peer, request, denied, outside }) {
     };
   }
   window.twemoji = { parse() {} };
-  window.firebase = { apps: [], initializeApp() {}, firestore: () => ({ collection: ref }) };
+  const auth = {
+    currentUser: guest ? null : { uid:stranger?'other':'owner',emailVerified:true,providerData:[{providerId:'google.com'}] },
+    onAuthStateChanged(fn) { queueMicrotask(() => fn(this.currentUser));return () => {}; }
+  };
+  window.firebase = { apps: [], initializeApp() {}, auth:()=>auth, firestore: () => ({ collection: ref }) };
 }
 
 async function open(t, admin = false, options = {}) {
@@ -180,9 +187,8 @@ test('Менеджер: кабинет и рабочие вкладки', async 
   }
 });
 
-test('Администратор: экранная клавиатура и управление графиком', async t => {
+test('Администратор: вход владельца и управление графиком', async t => {
   const p = await open(t, true);
-  for (const key of '3210✓') await p.getByRole('button', { name: key, exact: true }).click();
   await p.waitForSelector('#screen-manager');
   for (const tab of ['wishes', 'vacations', 'status', 'schedule']) {
     await p.click('[data-tab="' + tab + '"]');
@@ -217,9 +223,7 @@ test('Смена: открытие рабочего дня и переход к 
 test('Настройки на телефоне скрывают очистку периода до раскрытия', async t => {
   const p = await open(t, true);
   await p.setViewportSize({ width: 390, height: 844 });
-  await p.waitForSelector('#screen-login');
-  await p.keyboard.type('3210');
-  await p.click('.np-btn.ok');
+  await p.waitForSelector('#screen-manager');
   await p.getByRole('button', { name: 'Настройки', exact: true }).click();
   const cleanup = p.getByRole('button', { name: 'Очистить расписание' });
   assert.equal(await cleanup.isVisible(), false);
@@ -230,9 +234,7 @@ test('Настройки на телефоне скрывают очистку �
 
 test('Администратор: дополнительные вкладки и открытие редактора смены', async t => {
   const p = await open(t, true);
-  await p.waitForSelector('#screen-login');
-  await p.keyboard.type('3210');
-  await p.click('.np-btn.ok');
+  await p.waitForSelector('#screen-manager');
   for (const tab of ['exceptions', 'history', 'events', 'feedback', 'admin', 'schedule']) {
     await p.click('[data-tab="' + tab + '"]');
     await p.waitForSelector('#tab-' + tab);
@@ -332,9 +334,7 @@ test('Дни рождения по Москве, Новый год, 29 февр�
 });
 test('Админка сохраняет день рождения отдельно от открытых карточек',async t=>{
   const p=await open(t,true);
-  await p.waitForSelector('#screen-login');
-  await p.keyboard.type('3210');
-  await p.click('.np-btn.ok');
+  await p.waitForSelector('#screen-manager');
   await p.click('[data-tab="admin"]');
   const birthdays={};
   await p.route('**/calendar',route=>{
@@ -357,9 +357,7 @@ test('Админка сохраняет день рождения отдельн
 
 test('Сверка записей отделяет короткие имена и сохраняет ручной выбор',async t=>{
   const p=await open(t,true);
-  await p.waitForSelector('#screen-login');
-  await p.keyboard.type('3210');
-  await p.click('.np-btn.ok');
+  await p.waitForSelector('#screen-manager');
   await p.click('[data-tab="events"]');
   const id='tg-abc';
   const calendar={birthdays:{},events:{[id]:{id,title:'Курс',sheetUrl:'https://docs.google.com/',date:'2030-01-01'}}};
@@ -381,9 +379,7 @@ test('Сверка записей отделяет короткие имена �
 
 test('Админка открывает календарь приложения без старых записей, прошедшие свернуты',async t=>{
   const p=await open(t,true);
-  await p.waitForSelector('#screen-login');
-  await p.keyboard.type('3210');
-  await p.click('.np-btn.ok');
+  await p.waitForSelector('#screen-manager');
   const events={
     old:{id:'old',sortKey:'2020-01-01',title:'Прошлое'},
     later:{id:'later',sortKey:'2090-05-02',title:'Позже'},
@@ -452,9 +448,7 @@ test('Запись и обязательная причина отказа в т
 
 test('Ответы HiV открываются отдельно и скрываются при уходе из событий',async t=>{
   const p=await open(t,true);
-  await p.waitForSelector('#screen-login');
-  await p.keyboard.type('3210');
-  await p.click('.np-btn.ok');
+  await p.waitForSelector('#screen-manager');
   const id='tg-'+'a'.repeat(24);
   const event={id,title:'Курс',sortKey:'2099-12-21',date:'21 декабря',sheetUrl:'https://docs.google.com/spreadsheets/d/example_sheet_12345/edit'};
   p.on('dialog',d=>d.accept('owner'));
@@ -507,9 +501,7 @@ test('Разрешённая запись требует отдельного п
 
 test('Пожелания: поиск, группы, общий комментарий и сохранение темы', async t => {
   const p = await open(t, true);
-  await p.waitForSelector('#screen-login');
-  await p.keyboard.type('3210');
-  await p.click('.np-btn.ok');
+  await p.waitForSelector('#screen-manager');
   await p.click('#theme-toggle');
   await p.click('[data-tab="wishes"]');
   await p.evaluate(async () => {
@@ -533,7 +525,7 @@ test('Пожелания: поиск, группы, общий коммента�
   await p.fill('#wish-search', '');
   assert.equal(await p.innerText('.wc-name'), 'Ира Тест');
   await p.reload();
-  await p.waitForSelector('#screen-login');
+  await p.waitForSelector('#screen-manager');
   assert.equal(await p.getAttribute('#theme-toggle', 'aria-pressed'), 'true');
 });
 
@@ -628,4 +620,13 @@ test('Декабрь и январь разделены, обмен доступ
   await p.click('[data-aji-tab="sched"]');
   await p.waitForSelector('#my-strip .today');
   assert.equal(await p.innerText('#my-strip .today .dc-num'),'1');
+});
+
+test('До подтверждения Google нет чтения данных, чужой профиль не получает график', async t => {
+  for (const opts of [{guest:true},{stranger:true}]) {
+    const p = await open(t,true,opts);
+    await p.waitForSelector('#owner-login');
+    assert.deepEqual(await p.evaluate(()=>Array.from(new Set(window.collectionsRead))),opts.guest ? [] : ['hivAccess']);
+    assert.equal(await p.isVisible('#screen-manager'),false);
+  }
 });

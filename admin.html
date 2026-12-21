@@ -17,6 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 <link rel="stylesheet" href="./src/admin/base.css">
 <link rel="stylesheet" href="./src/admin/login.css">
@@ -101,21 +102,7 @@
   <div class="login-card">
     <div class="login-brand">Хачапури и Вино</div>
     <div class="login-tagline">Расписание</div>
-    <div class="pin-row" id="pin-row"></div>
-    <div class="numpad">
-      <button class="np-btn" onclick="np('1')">1</button>
-      <button class="np-btn" onclick="np('2')">2</button>
-      <button class="np-btn" onclick="np('3')">3</button>
-      <button class="np-btn" onclick="np('4')">4</button>
-      <button class="np-btn" onclick="np('5')">5</button>
-      <button class="np-btn" onclick="np('6')">6</button>
-      <button class="np-btn" onclick="np('7')">7</button>
-      <button class="np-btn" onclick="np('8')">8</button>
-      <button class="np-btn" onclick="np('9')">9</button>
-      <button class="np-btn del" onclick="npDel()">⌫</button>
-      <button class="np-btn" onclick="np('0')">0</button>
-      <button class="np-btn ok" onclick="checkPin()">✓</button>
-    </div>
+    <button id="owner-login" class="btn-xs prim">Войти через Google</button>
     <div class="login-hint" id="login-hint"></div>
   </div>
 </div>
@@ -238,6 +225,7 @@
       <button class="tab-btn" data-tab="events" onclick="switchTab('events')">События</button>
       <button class="tab-btn" data-tab="admin" onclick="switchTab('admin')">Настройки</button>
     </nav>
+    <button id="owner-exit" class="btn-xs">Выйти</button>
     <button id="theme-toggle" aria-pressed="false">Тёмная тема</button>
   </div>
   <div class="mgr-body">
@@ -322,9 +310,6 @@
             <div class="adm-row">
               <div class="adm-f"><label>День начала</label><input id="cfg-start" type="number" min="1" max="31"></div>
               <div class="adm-f"><label>День конца</label><input id="cfg-end" type="number" min="1" max="31"></div>
-            </div>
-            <div class="adm-row">
-              <div class="adm-f"><label>PIN менеджера</label><input id="cfg-mpin" type="password" maxlength="10" placeholder="0000"></div>
             </div>
             <div class="adm-row">
               <div class="adm-f">

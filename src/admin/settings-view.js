@@ -12,7 +12,6 @@ function renderAdmin() {
   document.getElementById('cfg-year').value     = state.appCfg.year  || 2026;
   document.getElementById('cfg-start').value    = state.appCfg.periodStart || 1;
   document.getElementById('cfg-end').value      = state.appCfg.periodEnd   || 15;
-  document.getElementById('cfg-mpin').value     = state.appCfg.managerPin  || '';
   const dlEl = document.getElementById('cfg-deadline');
   if (dlEl) dlEl.value = state.appCfg.wishDeadline || '';
   // Pre-fill next period if exists

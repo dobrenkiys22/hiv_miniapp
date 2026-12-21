@@ -1,4 +1,9 @@
 rules_version = '2';
+// hivAccess/owner.uid and hivAuth/registry.owner are immutable IAM-only identities.
+// employees and managers: name, optional vacationDays and profile details.
+// schedules/{period}: cells and optional managers maps. config/main sets the period.
+// wishes/{period_employee}: day lists, employeeId, period and optional comments.
+// anonymousFeedback: text and reply state. All other paths are denied by default.
 service cloud.firestore {
   match /databases/{database}/documents {
     // hivAuth/registry is provisioned only via owner IAM.
@@ -6,7 +11,7 @@ service cloud.firestore {
     // links, attempts, demo: bounded JSON, validated by the trusted backend.
     match /hivAuth/registry {
       function isAuthenticated() { return request.auth != null; }
-      function isOwner() { return isAuthenticated() && request.auth.uid == resource.data.owner; }
+      function isRegistryService() { return isAuthenticated() && request.auth.uid == resource.data.owner; }
       function uidUnchanged() { return request.resource.data.owner == resource.data.owner; }
       function uidNotModified() {
         return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['links','attempts','demo']);
@@ -21,47 +26,80 @@ service cloud.firestore {
           && v.attempts is string && v.attempts.size() <= 32768
           && v.demo is string && v.demo.size() <= 131072;
       }
-      allow get: if isOwner();
-      allow update: if isOwner() && uidUnchanged() && uidNotModified() && validRegistry();
+      allow get: if isRegistryService();
+      allow update: if isRegistryService() && uidUnchanged() && uidNotModified() && validRegistry();
       allow list, create, delete: if false;
     }
-    // Existing publicly accessible paths for the legacy site, pending migration.
-    match /employees/{doc} {
-      allow read: if true;
-      allow write: if true;
+    function isOwner() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.uid == get(/databases/$(database)/documents/hivAccess/owner).data.uid;
     }
-    match /schedules/{doc} {
-      allow read: if true;
-      allow write: if true;
+    function isService() {
+      return request.auth != null
+        && request.auth.uid == get(/databases/$(database)/documents/hivAuth/registry).data.owner;
     }
-    match /config/{doc} {
-      allow read: if true;
-      allow write: if true;
+    match /hivAccess/owner {
+      allow get: if isOwner();
     }
-    match /hiv_employees/{doc} {
-      allow read: if true;
-      allow write: if false;
+    function validPerson() {
+      let d = request.resource.data;
+      return d.name is string && d.name.size() > 0 && d.name.size() <= 120
+        && d.get('vacationDays', []) is list && d.get('vacationDays', []).size() <= 31;
     }
-    match /wishes/{doc} {
-      allow read: if true;
-      allow write: if true;
+    match /employees/{id} {
+      allow read: if isOwner() || isService();
+      allow create, update: if isOwner() && validPerson() &&
+        request.resource.data.keys().hasOnly(['name','dept','sub','order','pin','vacationDays','managerNote','maxOff','maxConsecutive','tasks','achievements','telegramId']);
+      allow delete: if isOwner();
     }
-    match /anonymousFeedback/{doc} {
-      allow read: if true;
-      allow write: if true;
+    match /managers/{id} {
+      allow read, delete: if isOwner();
+      allow create, update: if isOwner() && validPerson() &&
+        request.resource.data.keys().hasOnly(['name','email','password','telegramId','vacationDays']);
     }
-    match /swapRequests/{doc} {
-      allow read: if true;
-      allow write: if true;
+    function validSchedule() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['cells','managers']) && d.cells is map && d.get('managers', {}) is map;
     }
-        match /swapRequests/{doc} {
-      allow read: if true;
-      allow write: if true;
+    match /schedules/{period} {
+      allow get: if isOwner() || isService();
+      allow list: if isOwner();
+      allow create: if isOwner() && validSchedule();
+      allow update: if validSchedule() && (isOwner() ||
+        (isService() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cells'])));
     }
-    match /events/{doc} {
-      allow read, write: if true;
+    function validConfig() {
+      let d = request.resource.data;
+      return d.month is string && d.year is int && d.periodStart is int && d.periodEnd is int &&
+        d.periodStart >= 1 && d.periodEnd <= 31 && d.periodStart <= d.periodEnd &&
+        d.diff(resource.data).affectedKeys().hasOnly(['month','year','periodStart','periodEnd','wishDeadline','norms','nextPeriod']);
     }
-    match /managers/{id} { allow read, write: if true;
+    match /config/main {
+      allow get: if isOwner() || isService();
+      allow update: if isOwner() && validConfig();
+    }
+    function validWish(id) {
+      let d = request.resource.data;
+      return d.employeeId is string && d.period is string && id == d.period + '_' + d.employeeId &&
+        d.offDays is list && d.strictDays is list && d.comment is string && d.comment.size() <= 500 &&
+        d.keys().hasOnly(['employeeId','name','dept','sub','period','offDays','strictDays','dayComments','dayShifts','shiftGroups','comment','submittedAt']);
+    }
+    match /wishes/{id} {
+      allow get: if isOwner() || isService();
+      allow list, delete: if isOwner();
+      allow create, update: if isService() && validWish(id);
+    }
+    function validFeedback() {
+      let d = request.resource.data;
+      return d.text is string && d.text.size() > 0 && d.text.size() <= 2000 && d.replied is bool;
+    }
+    match /anonymousFeedback/{id} {
+      allow read: if isOwner();
+      allow create: if isService() && validFeedback() && request.resource.data.replied == false &&
+        request.resource.data.keys().hasOnly(['text','submittedAt','replied']);
+      allow update: if isOwner() && validFeedback() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replied','replyText','repliedAt']);
     }
   }
 }

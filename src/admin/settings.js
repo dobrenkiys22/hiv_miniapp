@@ -21,7 +21,6 @@ async function savePeriodCfg() {
     year:         parseInt(document.getElementById('cfg-year').value),
     periodStart:  parseInt(document.getElementById('cfg-start').value),
     periodEnd:    parseInt(document.getElementById('cfg-end').value),
-    managerPin:   document.getElementById('cfg-mpin').value.trim(),
     wishDeadline: document.getElementById('cfg-deadline').value || '',
   };
   if (!upd.month || isNaN(upd.year) || isNaN(upd.periodStart) || isNaN(upd.periodEnd)) {

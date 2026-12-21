@@ -1,7 +1,7 @@
 import { empSt } from './state.js';
 import { saveSetup } from './firebase.js';
 import { boot } from './boot.js';
-import { np, npDel, checkPin } from './auth.js';
+import { loadMgr } from './dashboard.js';
 import { goLogin } from './ui.js';
 import { openEmpForm, applyQuick, showConfirm, closeConfirm, submitWish } from './wishes-form.js';
 import { openPopup, setShift, setZone } from './schedule.js';
@@ -21,9 +21,6 @@ import { sendAnonReply } from './feedback.js';
 Object.assign(window, {
   empSt,
   saveSetup,
-  np,
-  npDel,
-  checkPin,
   goLogin,
   openEmpForm,
   applyQuick,
@@ -78,15 +75,6 @@ Object.assign(window, {
 });
 
 /* ──────────────────────────────────────
-   KEYBOARD — LOGIN SCREEN
-   ────────────────────────────────────── */
-document.addEventListener('keydown', ev => {
-  if (!document.getElementById('screen-login').classList.contains('active')) return;
-  if (/^\d$/.test(ev.key)) np(ev.key);
-  else if (ev.key === 'Backspace') npDel();
-});
-
-/* ──────────────────────────────────────
    START
    ────────────────────────────────────── */
 const themeButton = document.getElementById('theme-toggle');
@@ -103,4 +91,4 @@ themeButton.addEventListener('click', () => {
   try { localStorage.setItem('hiv.admin.dark', String(dark)); } catch {}
 });
 
-boot();
+boot(loadMgr);
