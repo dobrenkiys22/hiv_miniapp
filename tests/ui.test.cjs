@@ -103,6 +103,10 @@ async function open(t, admin = false, options = {}) {
     }
     if (parsed.href.startsWith(base + 'src/')) {
       const path = parsed.href.slice(base.length).split('?')[0];
+      if (options.cachedAdmin && !parsed.search && path==='src/admin/main.js') {
+        const previous=fs.readFileSync(path,'utf8').replace("import './team-access.js';",'');
+        return route.fulfill({contentType:'application/javascript',body:previous});
+      }
       if (!fs.existsSync(path)) {
         errors.push('Missing: ' + path);
         return route.abort();
@@ -1220,4 +1224,17 @@ test('Админка: доступ Telegram, поиск, выдача и очи�
   await p.getByText('Заблокировать',{exact:true}).click();
   await p.getByText('Разблокировать и выдать PIN',{exact:true}).waitFor();
   assert.deepEqual(commands,['list','unlink','issue','list','block']);
+});
+
+test('Админка: обновлённая страница открывает доступ при старом main.js в кеше',async t=>{
+  const p=await open(t,true,{cachedAdmin:true});
+  await p.waitForSelector('#screen-manager');
+  await p.click('[data-tab="admin"]');
+  await p.click('#team-open');
+  assert.equal(await p.isVisible('#team-dialog'),true);
+  assert.equal(await p.locator('.access-launch').evaluate(el=>getComputedStyle(el).display),'flex');
+  const assets=await p.evaluate(()=>performance.getEntriesByType('resource').map(e=>new URL(e.name)).filter(u=>u.pathname.includes('/src/admin/')).map(u=>[u.pathname.split('/').pop(),u.search]));
+  for(const name of ['main.js','calendar.js','employees.js','managers.js','settings-view.js','team-access.js','settings.css']){
+    assert.ok(assets.some(([file,version])=>file===name&&version),name);
+  }
 });

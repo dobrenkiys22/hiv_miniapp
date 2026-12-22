@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="./src/admin/forms.css">
 <link rel="stylesheet" href="./src/admin/dashboard.css">
 <link rel="stylesheet" href="./src/admin/schedule.css">
-<link rel="stylesheet" href="./src/admin/settings.css">
+<link rel="stylesheet" href="./src/admin/settings.css?v=8dae30e">
 <link rel="stylesheet" href="./src/modules/events/participants.css">
 </head>
 <body>
@@ -491,6 +491,17 @@
      JAVASCRIPT
      ══════════════════════════════════════════════════════════ -->
 
-<script type="module" src="./src/admin/main.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "./src/admin/calendar.js": "./src/admin/calendar.js?v=8dae30e",
+    "./src/admin/employees.js": "./src/admin/employees.js?v=8dae30e",
+    "./src/admin/managers.js": "./src/admin/managers.js?v=8dae30e",
+    "./src/admin/settings-view.js": "./src/admin/settings-view.js?v=8dae30e",
+    "./src/admin/team-access.js": "./src/admin/team-access.js?v=8dae30e"
+  }
+}
+</script>
+<script type="module" src="./src/admin/main.js?v=8dae30e"></script>
 </body>
 </html>

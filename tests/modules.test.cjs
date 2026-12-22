@@ -20,7 +20,7 @@ test('Модули обеих страниц связаны без циклов 
     const html = fs.readFileSync(page, 'utf8');
     const entry = html.match(/<script type="module" src="\.\/(.*?)"/);
     assert.ok(entry, page);
-    visit(entry[1]);
+    visit(entry[1].split('?')[0]);
   }
   for (const file of fs.readdirSync('src', { recursive: true })) {
     if (file.endsWith('.js')) assert.ok(seen.has(path.join('src', file)), file);
