@@ -213,13 +213,12 @@
         <div class="section" style="padding-top:0.8rem;">
           <div class="s-label">Пожелания по графику</div>
         </div>
-        <div style="padding:0 1rem;">
-          <div class="card" style="padding:0.85rem 1rem;display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
-            <div>
-              <div id="wishes-period-title" style="font-weight:700;font-size:0.92rem;color:#fff;"></div>
-              <div style="font-size:0.7rem;color:rgba(255,255,255,0.32);margin-top:2px;">Период сбора пожеланий</div>
-            </div>
+        <div class="card wish-period">
+          <div>
+            <strong id="wishes-period-title"></strong>
+            <div class="wish-period-caption">Период сбора пожеланий</div>
           </div>
+          <span id="wishes-status-badge">Подано <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg></span>
         </div>
 
         <!-- Closed banner (shown when deadline passed) -->
@@ -246,6 +245,7 @@
             <div class="wish-legend-item" style="color:rgba(255,255,255,0.2);">тап 1→жел, 2→обяз, 3→убрать</div>
           </div>
 
+          <div id="employee-wish-options">
           <!-- Комментарии к строгим дням (появляются динамически) -->
           <div id="wishes-strict-cmt-wrap" style="display:none;">
             <div class="section" style="margin-top:0.8rem;">
@@ -271,6 +271,7 @@
             <div id="wish-shift-list" class="wish-shift-list"></div>
           </div>
 
+          </div>
           <!-- Comment -->
           <div class="section" style="margin-top:0.6rem;">
             <div class="s-label">Комментарий</div>
@@ -289,7 +290,7 @@
 
         <div id="wishes-already-note" class="card" hidden>
           <p role="status">Если планы поменялись, можешь обновить пожелания</p>
-          <button id="wishes-edit" class="wish-submit-btn">Обновить пожелания</button>
+          <button id="wishes-edit" class="wish-submit-btn"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l4 4M4 20l5-1L21 7l-4-4L5 15z"/></svg>Обновить пожелания</button>
         </div>
         <dialog id="wishes-confirm" aria-labelledby="wish-question">
           <form method="dialog">
@@ -369,9 +370,17 @@
       <div class="ev-modal">
         <div class="ev-modal-handle"></div>
         <div class="ev-modal-scroll">
-          <div id="ev-modal-badge" class="ev-modal-badge"></div>
-          <div id="ev-modal-title" class="ev-modal-title"></div>
-          <div id="ev-modal-date" class="ev-modal-date"></div>
+          <div class="ev-heading">
+            <div>
+              <div class="ev-modal-badge"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3Q10 12 2 12Q10 12 10 21Q10 12 18 12Q10 12 10 3M19 2v6m-3-3h6"/></svg><span id="ev-modal-badge"></span></div>
+              <div id="ev-modal-title" class="ev-modal-title"></div>
+            </div>
+            <div id="ev-modal-date" class="ev-modal-date"></div>
+          </div>
+          <div class="ev-details">
+            <span id="ev-time" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 .01 0M12 7v5l4 2"/></svg><span></span></span>
+            <span id="ev-place" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22S4 14 4 10a8 8 0 0 1 16 0c0 4-8 12-8 12M12 7a3 3 0 1 0 .01 0"/></svg><span></span></span>
+          </div>
           <div id="ev-modal-desc" class="ev-modal-desc"></div>
           <div id="ev-modal-action"></div>
         </div>

@@ -133,3 +133,13 @@
   color: var(--t-soft);
   font-size: 0.7rem;
 }
+
+#tab-schedule.active { display:flex; flex-direction:column; }
+#tab-schedule .grid-wrap { flex:1; min-height:0; }
+.schedule-modes { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; padding:.6rem; }
+.schedule-modes button, .schedule-modes input {
+  border:1px solid var(--b-warm); background:var(--panel); color:inherit;
+  font:inherit; font-size:.8rem; border-radius:.6rem; padding:.5rem .7rem;
+}
+.schedule-modes button[aria-pressed=true] { background:#bc3826; color:white; }
+.schedule-modes button { cursor:pointer; }

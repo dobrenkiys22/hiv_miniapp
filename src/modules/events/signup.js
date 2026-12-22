@@ -13,6 +13,7 @@ export function showSignup(action, event) {
   help.textContent=event.liveBooking?'После подтверждения имя и «Трубная» появятся в общей таблице сети. Причина отказа в таблицу не попадёт.':db.isWork?'Отметка в HiV не бронирует место. Для участия заполни таблицу организатора.':'Тест HiV · Место у организатора не бронируется. Для реальной записи заполни таблицу ниже.';
   if(event.internalSignup)help.textContent='Ответ сохранится в HiV. Дополнительная запись не нужна.';
   if(event.manualSheet)help.textContent='В этой таблице есть строка итогов. Для записи открой лист ниже и следуй инструкции организатора.';
+  const defaultHelp=help.textContent;
   const controls=document.createElement('div');
   const error=document.createElement('div');
   error.setAttribute('role','alert');
@@ -41,6 +42,8 @@ export function showSignup(action, event) {
   function render(){
     controls.replaceChildren();
     error.textContent='';
+    help.textContent=defaultHelp;
+    panel.classList.remove('signup-saved');
     if(!event?.accepting){title.textContent='Запись закрыта';return;}
     if(event.myResponse==='booked'){
       title.textContent='Запись в таблице подтверждена';
@@ -55,6 +58,10 @@ export function showSignup(action, event) {
     }
     if(event.myResponse&&!(event.liveBooking&&event.myResponse==='coming')){
       title.textContent=event.myResponse==='coming'?(db.isWork?'Ответ в HiV сохранён':'Запись в тестовом HiV сохранена'):'Ты отметил, что не сможешь прийти';
+      if(event.myResponse==='coming'){
+        panel.classList.add('signup-saved');
+        if(event.internalSignup)help.textContent='Дополнительная запись не нужна.';
+      }
       button('Снять ответ в HiV',()=>save('clear'));
       return;
     }

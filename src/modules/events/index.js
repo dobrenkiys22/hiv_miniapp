@@ -93,21 +93,31 @@ function evCard(i, ev, dimmed) {
 
 function openEvModal(i) {
   const ev = EVENTS[i];
-  const s = TYPE_STYLE[ev.type] || TYPE_STYLE.fun;
-  const badge = document.getElementById('ev-modal-badge');
-  badge.textContent = ev.label || 'событие';
-  badge.style.background = s.bg;
-  badge.style.color = s.color;
+  document.getElementById('ev-modal-badge').textContent = ev.label || 'событие';
   document.getElementById('ev-modal-title').textContent = ev.title;
-  // Форматируем дату
-  let dateDisplay = ev.date || '';
-  if (ev.sortKey) {
+  const date = document.getElementById('ev-modal-date');
+  date.textContent = ev.date || '';
+  if (ev.sortKey && (!ev.endKey || ev.endKey === ev.sortKey)) {
     const d = new Date(ev.sortKey + 'T12:00:00');
-    const MONTHS_RU_GEN2 = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
-    dateDisplay = d.getDate() + ' ' + MONTHS_RU_GEN2[d.getMonth()] + ' ' + d.getFullYear();
+    if (Number.isFinite(d.getTime())) {
+      const day = document.createElement('b');
+      day.textContent = d.getDate();
+      const month = 'янв фев мар апр май июн июл авг сен окт ноя дек'.split(' ')[d.getMonth()];
+      date.replaceChildren(day, month + ' ' + d.getFullYear());
+    }
   }
-  document.getElementById('ev-modal-date').textContent = '📅 ' + dateDisplay;
-  document.getElementById('ev-modal-desc').textContent = ev.desc || '';
+  date.hidden = !date.textContent;
+  const lines = (ev.desc || '').split('\n');
+  const time = /^\d{1,2}:\d{2} МСК$/.test(lines[0]) ? lines.shift() : ev.time ? ev.time + ' МСК' : '';
+  const place = ev.place || (time && lines.length > 1 && lines[0].length <= 120 ? lines[0] : '');
+  if (place && lines[0] === place) lines.shift();
+  for (const [id,value] of [['ev-time',time],['ev-place',place]]) {
+    const item = document.getElementById(id);
+    item.hidden = !value;
+    item.querySelector('span').textContent = value;
+  }
+  document.getElementById('ev-modal-desc').textContent = lines.join('\n');
+  document.querySelector('.ev-modal-scroll').scrollTop = 0;
 
   const action = document.getElementById('ev-modal-action');
   let btns = '';
@@ -134,7 +144,7 @@ function openEvModal(i) {
   }
   btns += `<a class="ev-modal-link-btn" href="https://t.me/+3kLsRujJ0TljYzcy" target="_blank"
     style="background:rgba(138,180,248,0.15);color:#8ab4f8;border:1px solid rgba(138,180,248,0.25);">
-    📢 Следить за анонсом в канале
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 11L22 3l-5 18-6-5-3 3v-5l10-8-12 7z"/></svg> Следить за анонсом в канале
   </a>`;
 
   action.innerHTML = `<div style="display:flex;flex-direction:column;gap:0">${btns}</div>`;

@@ -37,7 +37,7 @@ function fakeFirebase({ peer, request, denied, outside, guest, stranger }) {
       return { docs, size: docs.length, empty: !docs.length, forEach: fn => docs.forEach(fn) };
     }
     return {
-      snapshot, doc: key => ref(name, key), async get() { return snapshot(); },
+      id, snapshot, doc: key => ref(name, key), async get() { return snapshot(); },
       where() { return this; }, orderBy() { return this; }, limit() { return this; },
       onSnapshot(fn) { queueMicrotask(() => fn(snapshot())); return () => {}; },
       async add(value) {
@@ -66,7 +66,9 @@ function fakeFirebase({ peer, request, denied, outside, guest, stranger }) {
     currentUser: guest ? null : { uid:stranger?'other':'owner',getIdToken:async()=> 'owner.test.session',emailVerified:true,providerData:[{providerId:'google.com'}] },
     onAuthStateChanged(fn) { queueMicrotask(() => fn(this.currentUser));return () => {}; }
   };
-  window.firebase = { apps: [], initializeApp() {}, auth:()=>auth, firestore: () => ({ collection: ref }) };
+  window.firebase = { apps: [], initializeApp() {}, auth:()=>auth, firestore: () => ({ collection: ref, async runTransaction(fn) {
+    await fn({get:r=>r.get(),set:(r,value)=>{data.schedules[r.id]=structuredClone(value);}});
+  } }) };
 }
 
 async function open(t, admin = false, options = {}) {
@@ -186,7 +188,11 @@ test('Пожелания: отпуск заблокирован, выходно�
   await p.click('#wishes-submit-btn');
   await p.click('#wishes-confirm [value=send]');
   await p.waitForSelector('#wishes-edit');
+  await p.waitForSelector('#wishes-status-badge');
   assert.equal(await p.isVisible('#wishes-form'),false);
+  assert.ok(await p.isVisible('#wishes-edit svg'));
+  assert.ok(await p.isVisible('#wishes-period-title'));
+  assert.equal(await p.locator('#wishes-period-title').evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
   await p.click('[data-aji-tab=home]');
   await p.click('[data-aji-tab=wishes]');
   await p.click('#wishes-edit');
@@ -211,11 +217,17 @@ test('Менеджер: кабинет и рабочие вкладки', async 
   await p.locator('#mgr-greeting-name').filter({ hasText: 'Борис' }).waitFor();
   assert.equal(await p.getByRole('button',{name:'Состав',exact:true}).count(),0);
   await p.click('#mgr-wishes-btn');
+  await p.waitForSelector('.wish-day-cell');
+  assert.equal(await p.locator('.wish-day-cell').count(),31);
+  await p.locator('.wish-day-cell').first().click();
+  await p.locator('.wish-day-cell').first().click();
+  assert.equal(await p.isVisible('#wishes-strict-cmt-wrap'),false);
+  assert.equal(await p.isVisible('.wish-qbtns'),false);
   await p.fill('#wish-comment','Смена');
   await p.click('#wishes-submit-btn');
   await p.click('#wishes-confirm [value=send]');
   await p.waitForSelector('#wishes-edit');
-  assert.equal(await p.evaluate(()=>window.testData.wishes['2030_август_1-15_bob'].comment),'Смена');
+  assert.equal(await p.evaluate(()=>window.testData.wishes['managers_2030-08_bob'].comment),'Смена');
   for (const tab of ['sched', 'tasks', 'events']) {
     await p.click(`#mgr-tab-bar button[onclick^="switchMgrTab('${tab}'"]`);
     await p.waitForSelector('#tab-mgr-' + tab);
@@ -481,7 +493,10 @@ test('Запись и обязательная причина отказа в т
   const panel=p.locator('.signup');
   await panel.getByText('Записаться',{exact:true}).click();
   await panel.getByText('Подтвердить в HiV').click();
+  await p.waitForSelector('.signup-saved');
+  assert.equal(await p.locator('.signup strong').evaluate(el=>getComputedStyle(el).color),'rgb(255, 105, 105)');
   await panel.getByText('Снять ответ в HiV').click();
+  await p.waitForSelector('.signup-saved',{state:'detached'});
   await panel.getByText('Не смогу').click();
   await panel.getByText('Отправить отказ').click();
   assert.equal(sent.length,2);
@@ -732,7 +747,7 @@ test('Рабочий вход через Telegram показывает дека�
   assert.equal(await p.innerText('#my-strip .work .dc-num'),'23');
   assert.equal(await p.innerText('#my-strip-next .work .dc-num'),'2');
   await p.click('[data-aji-tab="wishes"]');
-  assert.match(await p.innerText('#wishes-period-title'),/январь/);
+  assert.equal(await p.innerText('#wishes-period-title'),'Январь 2027, 1–15');
   assert.equal(await p.evaluate(()=>window.readAttempts),0);
 });
 
@@ -877,4 +892,67 @@ test('Пожелания: открытие и закрытие вкладки у
     await button.waitFor({state:'hidden'});
     await p.waitForSelector(manager?'#tab-mgr-home':'#tab-home');
   }
+});
+
+test('Админка: отдельный месяц менеджеров сохраняет дежурства обеих половин',async t=>{
+  const p=await open(t,true);
+  await p.waitForSelector('#screen-manager');
+  await p.evaluate(()=>{
+    window.testData.schedules['2030_август_1-15'].managers.bob={days:{1:'У'}};
+    window.testData.schedules['2030_август_16-31']={cells:{},managers:{bob:{days:{30:'Х'}}}};
+  });
+  await p.click('#manager-period');
+  const cells=p.locator('#sched-tbl [data-empid=bob]');
+  await cells.last().waitFor();
+  assert.equal(await cells.count(),31);
+  assert.equal(await p.locator('#sched-tbl [data-empid=alice]').count(),0);
+  await cells.last().click();
+  await p.locator('#cell-popup button').filter({hasText:'Х'}).first().click();
+  const data=await p.evaluate(()=>window.testData.schedules);
+  assert.deepEqual(data['managers_2030-08'].managers.bob.days,{1:'У',30:'Х',31:'Х'});
+  assert.equal(data['2030_август_1-15'].cells.alice.days[1],'У');
+  await p.locator('#manager-month').evaluate(el=>{el.value='2028-02';el.dispatchEvent(new Event('change'));});
+  await cells.last().waitFor();
+  assert.equal(await cells.count(),29);
+  await p.click('#staff-period');
+  await p.waitForSelector('#sched-tbl [data-empid=alice]');
+});
+
+test('Менеджер в Telegram: месячные пожелания и общий комментарий без выбора смен',async t=>{
+  const {fixture,now}=await import('./workspace-fixture.mjs');
+  const {act,docs}=fixture();
+  docs['schedules/managers_2027-01']={cells:{},managers:{m:{days:{31:'Х'}}}};
+  const p=await open(t,false,{pending:true,tab:'wishes'});
+  await p.clock.setFixedTime(new Date(now));
+  const headers={'Access-Control-Allow-Origin':'https://app.test'};
+  const profiles=[require('node:crypto').createHash('sha256').update('manager:m').digest('hex')];
+  await p.route('**/telegram/bind',async route=>route.fulfill({headers,json:{...await act('m'),profiles,session:'mock'}}));
+  await p.route('**/pilot/action',async route=>route.fulfill({headers,json:await act('m',route.request().postDataJSON().command)}));
+  await p.getByLabel('PIN',{exact:true}).fill('81746293');
+  await p.click('#access-actions button');
+  const days=p.locator('#wishes-off-grid button');
+  await days.last().waitFor();
+  assert.equal(await days.count(),31);
+  for(const width of [390,320]){
+    await p.setViewportSize({width,height:740});
+    assert.ok(await p.locator('#tab-wishes').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  }
+  for(const cls of ['wdc-soft','wdc-hard',null,'wdc-soft','wdc-hard']){
+    await days.last().click();
+    const classes=await days.last().getAttribute('class');
+    assert.ok(cls?classes.includes(cls):!classes.includes('wdc-'));
+  }
+  assert.equal(await p.isVisible('#employee-wish-options'),false);
+  await p.fill('#wish-comment','Общий');
+  await p.click('#wishes-submit-btn');
+  await p.click('#wishes-confirm [value=send]');
+  await p.waitForSelector('#wishes-edit');
+  const wish=docs['wishes/managers_2027-01_m'];
+  assert.deepEqual(wish.strictDays,[31]);
+  assert.deepEqual(wish.dayShifts,{});
+  assert.deepEqual(wish.dayComments,{});
+  assert.equal(wish.comment,'Общий');
+  await p.click('#mgr-tab-bar button:nth-child(2)');
+  assert.equal(await p.locator('#mgr-strip .day-card').count(),31);
+  assert.equal(await p.innerText('#mgr-next-strip .work .dc-num'),'31');
 });

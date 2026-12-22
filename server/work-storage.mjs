@@ -38,7 +38,7 @@ export function workStorage(send){
       until=Date.now()+60000;
       return staff;
     },
-    async commitWork(s,changes){
+    async commitWork(s,changes,dutyCheck){
       const demo=JSON.stringify({...s.demo,calendar:s.calendar,responses:s.responses,work:s.work});
       if(Buffer.byteLength(demo)>131072)return false;
       const docs=[{path:'hivAuth/registry',version:s.version,data:{demo},mask:['demo']},...changes];
@@ -47,7 +47,21 @@ export function workStorage(send){
         currentDocument:version?{updateTime:version}:{exists:false},
         ...(mask?{updateMask:{fieldPaths:mask}}:{})
       }));
-      const r=await send(base+':commit',{method:'POST',body:JSON.stringify({writes})});
+      // Recheck the separate duty roster in the transaction, even if it did not exist.
+      let transaction;
+      if(dutyCheck){
+        const begin=await send(base+':beginTransaction',{method:'POST',body:'{}'});
+        if(!begin.ok)throw Error('Transaction unavailable');
+        transaction=(await begin.json()).transaction;
+        if(!transaction)throw Error('Missing transaction');
+        const doc=await send(base+'/'+dutyCheck.path+'?transaction='+encodeURIComponent(transaction));
+        const version=doc.ok?(await doc.json()).updateTime:undefined;
+        if((!doc.ok&&doc.status!==404)||version!==dutyCheck.version){
+          await send(base+':rollback',{method:'POST',body:JSON.stringify({transaction})});
+          return false;
+        }
+      }
+      const r=await send(base+':commit',{method:'POST',body:JSON.stringify({writes,transaction})});
       if([409,412].includes(r.status))return false;
       if(!r.ok)throw Error('Commit unavailable');
       if(changes.some(c=>c.path.startsWith('employees/')))until=0;

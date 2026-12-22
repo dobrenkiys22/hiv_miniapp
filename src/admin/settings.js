@@ -1,3 +1,4 @@
+import { managerMonth } from '../utils/manager-month.mjs';
 import { changeCalendar } from './calendar.js';
 import { state } from './shared.js';
 import { buildPeriodKey } from './boot.js';
@@ -33,7 +34,7 @@ async function savePeriodCfg() {
     Object.assign(state.appCfg, upd);
     buildPeriodKey();
     // Перезагружаем данные для нового периода через listeners
-    const wSnap = await state.db.collection('wishes').where('period','==',state.periodKey).get();
+    const wSnap = await state.db.collection('wishes').where('period','in',[state.periodKey,managerMonth(state.appCfg).key]).get();
     state.wishesArr = wSnap.docs.map(d => d.data());
     resetSchedListener();
     resetWishesListener();
@@ -99,7 +100,7 @@ async function clearWishes() {
     const batch = state.db.batch();
     snap.docs.forEach(doc => batch.delete(doc.ref));
     await batch.commit();
-    state.wishesArr = [];
+    state.wishesArr = state.wishesArr.filter(w=>w.period!==state.periodKey);
     renderWishes();
     renderStatus();
     renderSchedGrid();
@@ -125,10 +126,10 @@ async function clearExceptions() {
 }
 
 async function clearSched() {
-  if (!confirm('Очистить всё расписание за этот период?')) return;
+  if (!confirm('Очистить график сотрудников за этот период? Дежурства менеджеров сохранятся.')) return;
   try {
-    await state.db.collection('schedules').doc(state.periodKey).set({ cells: {}, managers: {} });
-    state.schedData = {}; state.mgrSchedData = {};
+    await state.db.collection('schedules').doc(state.periodKey).set({ cells: {} }, {mergeFields:['cells']});
+    state.schedData = {};
     renderSchedGrid();
     toast('Расписание очищено');
   } catch(e) { toast('Ошибка'); }

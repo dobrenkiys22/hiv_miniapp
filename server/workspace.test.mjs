@@ -48,10 +48,16 @@ test('Обмен доступен только получателю и пере�
 test('Пожелания принадлежат автору и закрываются по сроку. Анонимка не содержит автора',async()=>{
   const {act,docs}=fixture();
   const cmd={action:'wish',wish:{employeeId:'b',period:jan,offDays:[],strictDays:[2],dayComments:{2:'Экзамен'},dayShifts:{},comment:''}};
-  assert.equal((await act('m',cmd)).pilot.wish.dayComments[2],'Экзамен');
-  assert.equal(docs['wishes/'+jan+'_m'].dept,'Менеджеры');
+  const monthly={action:'wish',wish:{...cmd.wish,period:'managers_2027-01',strictDays:[31],dayComments:{},comment:'Тест'}};
+  assert.equal((await act('m',cmd)).error,'conflict');
+  assert.equal((await act('m',monthly)).pilot.wish.comment,'Тест');
+  assert.equal(docs['wishes/managers_2027-01_m'].dept,'Менеджеры');
   assert.equal((await act('n')).pilot.wish,null);
-  assert.equal((await act('m',cmd,Date.UTC(2026,11,21,13,15))).error,'conflict');
+  assert.equal((await act('a',monthly)).error,'conflict');
+  for(const extra of [{dayComments:{31:'Причина'}},{dayShifts:{1:'У'}},{offDays:[32]}]){
+    assert.equal((await act('m',{...monthly,wish:{...monthly.wish,...extra}})).error,'conflict');
+  }
+  assert.equal((await act('m',monthly,Date.UTC(2026,11,21,13,15))).error,'conflict');
   await act('a',cmd);
   assert.equal(docs['wishes/'+jan+'_a'].employeeId,'a');
   assert.equal((await act('b')).pilot.wish,null);
@@ -270,4 +276,50 @@ test('Telegram: смены с зоной и без неё, заголовок и
   assert.deepEqual(messages.map(m=>new URL(button(m).web_app.url).searchParams.get('tab')),
     ['tasks','tasks','events','wishes','wishes']);
   assert.ok(messages.every(m=>m.text==='<Меню> & зал'&&!m.parse_mode));
+});
+
+test('Менеджеры: дежурства и выходные на месяц независимо от половины графика',async()=>{
+  const {act,docs,s,store}=fixture();
+  docs['schedules/managers_2026-12']={cells:{},managers:{m:{days:{1:'Х',22:'У',31:'Х'}}}};
+  const pilot=(await act('m')).pilot;
+  assert.equal(pilot.managerCells.m.days[1],'Х');
+  assert.equal(pilot.wishConfig.periodEnd,31);
+  const old=docs['schedules/'+period];
+  delete docs['schedules/'+period];
+  assert.equal((await act('m')).pilot.managerCells.m.days[31],'Х');
+  await assert.rejects(act('a'),/Missing published schedule/);
+  docs['schedules/'+period]=old;
+  assert.equal(pilot.config.periodStart,16);
+  assert.equal((await act('a')).pilot.wishConfig.periodEnd,15);
+  assert.deepEqual((await act('a')).pilot.staffedDays,[22,31]);
+  s.links={m:{id:'m',chatId:10}};
+  const at=Date.UTC(2026,11,21,15);
+  await plan(store,s,at-60000);
+  await plan(store,s,at);
+  assert.equal(s.work.notices[0].kind,'shift');
+});
+
+test('Смена дежурного между проверкой и записью отменяет согласование',async()=>{
+  for(const changed of [false,true]){
+    const calls=[];
+    const store=workStorage(async(url,request)=>{
+      const action=url.split(':').at(-1);
+      if(action==='beginTransaction')return Response.json({transaction:'mock'});
+      if(url.includes('managers_2026-12?transaction=mock'))return Response.json({updateTime:changed?'new':'old'});
+      assert.equal(JSON.parse(request.body).transaction,'mock');
+      calls.push(action);
+      return Response.json({});
+    });
+    assert.equal(await store.commitWork({version:'v',demo:{}},[],{path:'schedules/managers_2026-12',version:'old'}),!changed);
+    assert.deepEqual(calls,[changed?'rollback':'commit']);
+  }
+});
+
+test('Ключи месяца менеджеров совпадают в браузере и на сервере',async()=>{
+  const server=await import('./manager-month.mjs');
+  const browser=await import('../src/utils/manager-month.mjs');
+  for(const month of server.months){
+    const cfg={year:2028,month:month.toUpperCase()};
+    assert.deepEqual(server.managerMonth(cfg),browser.managerMonth(cfg));
+  }
 });

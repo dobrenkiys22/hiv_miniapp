@@ -1,3 +1,4 @@
+import { setupMonthSelector, currentMonth, saveManagerCell } from './manager-month.js';
 import { ZONE_CLR, ZONES, RUNNER_ZONES, WNDS } from './state.js';
 import { state } from './shared.js';
 import { toast } from './ui.js';
@@ -30,8 +31,12 @@ function applyNorms(n) {
   };
 }
 
+setupMonthSelector(renderSchedGrid);
+
 function renderSchedGrid() {
-  const { periodStart:s, periodEnd:e, month, year } = state.appCfg;
+  const monthly = currentMonth();
+  if (monthly && !monthly.rows) return;
+  const { periodStart:s, periodEnd:e, month, year } = monthly?.cfg || state.appCfg;
   const mn   = monthNum(month);
   const days = [];
   for (let d=s; d<=e; d++) {
@@ -154,10 +159,11 @@ function renderSchedGrid() {
   h += '</tr></thead>';
   h += '<tbody>';
   // ── Менеджеры (вверху) ──
-  if (state.managers.length) {
+  if (monthly) {
     h += `<tr class="grp-row"><td colspan="${days.length+2}" style="color:#F54029;">— Менеджеры</td></tr>`;
     state.managers.forEach(mgr => {
-      const ms = state.mgrSchedData[mgr.id] || { days:{}, zones:{} };
+      const wish = monthly.wishes.find(w=>w.employeeId===mgr.id);
+      const ms = monthly.rows[mgr.id] || { days:{}, zones:{} };
       const mgrVacSet = new Set(mgr.vacationDays || []);
       let shiftCount = 0;
       h += '<tr>';
@@ -169,21 +175,28 @@ function renderSchedGrid() {
         if (!isVac && shift) shiftCount++;
         const shCls = shift==='У'?'sh-U':shift==='Д12'?'sh-D12':shift==='В'?'sh-V':shift==='Х'?'sh-X':'';
         const zClr  = zone ? ZONE_CLR[zone] : '';
+        const strict = wish?.strictDays?.includes(d);
+        const soft = wish?.offDays?.includes(d);
+        const wishCls = strict ? ' wish-strict' : soft ? ' wish-soft' : '';
         const vacCls = isVac ? ' cell-vacation' : '';
-        h += `<td class="cell ${shCls}${wknd?' col-wknd':''}${vacCls}" style="position:relative"
+        h += `<td class="cell ${shCls}${wknd?' col-wknd':''}${vacCls}${wishCls}" style="position:relative"
           data-empid="${mgr.id}" data-day="${d}" data-shift="${shift}" data-zone="${zone}"
-          data-dept="manager" onclick="openPopup(this,event)">`;
+          data-dept="manager" data-wish="${soft?'Просит: желательно выходной':''}" onclick="openPopup(this,event)">`;
         if (isVac) {
           h += `<span class="cell-s">В</span><span class="cell-vac-s">отп.</span>`;
         } else if (shift) {
           h += `<span class="cell-s">${shift}</span>`;
           if (zone) h += `<span class="cell-z" style="color:${zClr}">${zone}</span>`;
         }
+        if (!isVac && strict) h += shift ? '<span class="conflict-icon">⚠</span>' : '<span class="cell-s">ВЫХОД</span>';
+        else if (!isVac && soft) h += '<div class="wish-dot"></div>';
         h += '</td>';
       });
       h += `<td class="td-shifts">${shiftCount || ''}</td>`;
       h += '</tr>';
     });
+    tbl.innerHTML = h + '</tbody>';
+    return;
   }
   // ── ПРО + Официанты ──
   const waiterGroups = [
@@ -244,7 +257,7 @@ function openPopup(cell, evt) {
   html += `<span class="pop-z clr-z" onclick="setZone('')">✕</span>`;
   html += '</div>';
   popup.innerHTML = html;
-  const wish = state.wishesArr.find(w => w.employeeId === empId);
+  const wish = (currentMonth()?.wishes || state.wishesArr).find(w => w.employeeId === empId);
   const strict = wish?.strictDays?.includes(day);
   if (strict || wishInfo) {
     const info = document.createElement('div');
@@ -287,33 +300,25 @@ document.getElementById('cell-popup').addEventListener('click', e => e.stopPropa
 
 async function setShift(shift) {
   document.getElementById('cell-popup').classList.remove('open');
-  if (state.popupIsMgr) {
-    if (!state.mgrSchedData[state.popupEmpId]) state.mgrSchedData[state.popupEmpId] = { days:{}, zones:{} };
-    state.mgrSchedData[state.popupEmpId].days[state.popupDay] = shift;
-  } else {
-    if (!state.schedData[state.popupEmpId]) state.schedData[state.popupEmpId] = { days:{}, zones:{} };
-    state.schedData[state.popupEmpId].days[state.popupDay] = shift;
-  }
+  if (state.popupIsMgr) return saveManagerCell('days',shift);
+  if (!state.schedData[state.popupEmpId]) state.schedData[state.popupEmpId] = { days:{}, zones:{} };
+  state.schedData[state.popupEmpId].days[state.popupDay] = shift;
   await saveSched();
   renderSchedGrid();
 }
 
 async function setZone(zone) {
   document.getElementById('cell-popup').classList.remove('open');
-  if (state.popupIsMgr) {
-    if (!state.mgrSchedData[state.popupEmpId]) state.mgrSchedData[state.popupEmpId] = { days:{}, zones:{} };
-    state.mgrSchedData[state.popupEmpId].zones[state.popupDay] = zone;
-  } else {
-    if (!state.schedData[state.popupEmpId]) state.schedData[state.popupEmpId] = { days:{}, zones:{} };
-    state.schedData[state.popupEmpId].zones[state.popupDay] = zone;
-  }
+  if (state.popupIsMgr) return saveManagerCell('zones',zone);
+  if (!state.schedData[state.popupEmpId]) state.schedData[state.popupEmpId] = { days:{}, zones:{} };
+  state.schedData[state.popupEmpId].zones[state.popupDay] = zone;
   await saveSched();
   renderSchedGrid();
 }
 
 async function saveSched() {
   try {
-    await state.db.collection('schedules').doc(state.periodKey).set({ cells: state.schedData, managers: state.mgrSchedData });
+    await state.db.collection('schedules').doc(state.periodKey).set({ cells: state.schedData }, {mergeFields:['cells']});
   } catch(e) {
     console.error('saveSched:', e);
     toast('Ошибка сохранения');

@@ -1,3 +1,4 @@
+import {managerMonth,months} from './manager-month.mjs';
 import {changeTask,taskView} from './tasks.mjs';
 import {dutyManagers,publishEvent} from './manager.mjs';
 import {notify} from './notify.mjs';
@@ -7,7 +8,6 @@ import {validWish} from './pilot-data.mjs';
 
 const conflict = {error:'conflict'};
 const text = v => typeof v==='string' && !/[<>\u0000-\u001f]/.test(v) ? v : '';
-const months = 'январь февраль март апрель май июнь июль август сентябрь октябрь ноябрь декабрь'.split(' ');
 export function period(c) {
   const {year,month,periodStart,periodEnd}=c;
   const m=months.indexOf(text(month).toLowerCase());
@@ -56,18 +56,24 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
   const prior=account.previous && period(account.previous);
   const cfg=prior && dateOf(prior,prior.periodEnd+1)>now && dateOf(w,w.periodStart)>now ? prior : {...w};
   const next=cfg===prior?w:settings.data.nextPeriod?.published?period(settings.data.nextPeriod):null;
-  const wishId='wishes/'+w.key+'_'+self;
-  const [schedule,wish,future]=await Promise.all([store.getDoc('schedules/'+cfg.key),
-    store.getDoc(wishId),next?store.getDoc('schedules/'+next.key):null]);
-  if(!schedule?.data.cells)throw Error('Missing published schedule');
-  const cells=publicCells(schedule.data.cells,people,cfg);
+  const month=managerMonth(cfg);
+  const target=manager?managerMonth(w):w;
+  const wishId='wishes/'+target.key+'_'+self;
+  const upcoming=manager&&next?managerMonth(next):null;
+  const [schedule,wish,future,monthly,nextMonthly]=await Promise.all([store.getDoc('schedules/'+cfg.key),
+    store.getDoc(wishId),next?store.getDoc('schedules/'+next.key):null,
+    store.getDoc('schedules/'+month.key),
+    upcoming&&upcoming.key!==month.key?store.getDoc('schedules/'+upcoming.key):null]);
+  const managerRows=monthly?.data.managers??schedule?.data.managers??{};
+  if(!schedule?.data.cells&&!manager)throw Error('Missing published schedule');
+  const cells=publicCells(schedule?.data.cells||{},people,cfg);
   const rawWish=wish?.data;
-  const saved=rawWish?.employeeId===self&&rawWish.period===w.key?{
+  const saved=rawWish?.employeeId===self&&rawWish.period===target.key?{
     offDays:rawWish.offDays,strictDays:rawWish.strictDays,dayComments:rawWish.dayComments,
     dayShifts:rawWish.dayShifts,comment:rawWish.comment}:null;
   const cutoff=typeof deadline==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d)?$/.test(deadline)
     ? Date.parse(deadline+'+03:00'):NaN;
-  const wishConfig={...w,wishDeadline:new Date(Number.isFinite(cutoff)?cutoff:0).toISOString()};
+  const wishConfig={...target,wishDeadline:new Date(Number.isFinite(cutoff)?cutoff:0).toISOString()};
   if(future?.data.cells)cfg.nextPeriod={...next,published:true};
   const nextCells=cfg.nextPeriod&&!manager?publicCells(future.data.cells,[me],next):null;
 
@@ -80,17 +86,19 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
       shift(r.fromEmployeeId,r.day)===r.fromShift&&
       (r.type==='give'?shift(id,r.day)==='off':r.toEmployeeId===id&&shift(id,r.day)===r.toShift);
   }
-  const duty=d=>dutyManagers(managers,schedule.data.managers,d);
+  const duty=d=>dutyManagers(managers,managerRows,d);
   const reviewable=r=>r.status==='review'&&eligible(r,r.toEmployeeId);
   const participants=r=>[r.fromEmployeeId,r.toEmployeeId];
-  const requests=(s.work?.requests||[]).filter(r=>r.schedId===cfg.key&&dateOf(cfg,r.day+1)>now&&
+  const requests=(schedule?.data.cells ? s.work?.requests||[] : []).filter(r=>r.schedId===cfg.key&&dateOf(cfg,r.day+1)>now&&
     (r.status==='review'?reviewable(r):people.some(a=>eligible(r,a.id)&&!r.declined?.includes(a.id))));
   const pending=requests.filter(reviewable);
   const view=()=>({pilot:{work:true,self,config:cfg,wishConfig,employees:people,cells,nextCells,wish:saved,
     tasks:people.filter(p=>manager||p.id===self).flatMap(p=>taskView(staff[p.id].tasks,manager?self:null,p.id,p.name)),
     events:eventView(s,self,now),birthdays:Object.values(s.calendar?.birthdays||{}),
     ...(manager?{manager:true,managers:managers.map(({id,name})=>({id,name})),
-      managerCells:publicCells(schedule.data.managers||{},managers,cfg)}:{}),
+      managerCells:publicCells(managerRows,managers,month),
+      ...(nextMonthly?.data.managers?.[self]?{upcomingManager:{month:upcoming,
+        row:publicCells(nextMonthly.data.managers,[account],upcoming)[self]}}:{})}:{}),
     notices:(s.work?.notices||[]).filter(n=>n.id===self&&n.until>now&&!n.requestId&&!n.kind).slice(-5).map(n=>n.text),
     staffedDays:Array.from({length:cfg.periodEnd-cfg.periodStart+1},(_,i)=>cfg.periodStart+i).filter(d=>duty(d).length),
     awaiting:manager?[]:pending.filter(r=>participants(r).includes(self)).map(r=>r.day),
@@ -132,17 +140,18 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
   }else if(cmd.action==='wish'){
     const author=manager?{name:account.name,dept:'Менеджеры',sub:'Менеджеры',maxConsecutive:3}:me;
     const v=cmd.wish;
-    if(!Number.isFinite(cutoff)||now>=cutoff||v?.period!==w.key||!validWish(v,w))return conflict;
+    if(!Number.isFinite(cutoff)||now>=cutoff||v?.period!==target.key||!validWish(v,target))return conflict;
     const {offDays,strictDays,dayComments,dayShifts,comment}=v;
+    if(manager&&(Object.keys(dayComments).length||Object.keys(dayShifts).length))return conflict;
     const off=new Set([...offDays,...strictDays]);
     if(off.size!==offDays.length+strictDays.length||[...off].some(d=>!available(self,d))||
        Object.keys(dayComments).some(d=>!strictDays.includes(+d)))return conflict;
     let n=0;
-    for(let d=w.periodStart;d<=w.periodEnd;d++){
+    for(let d=target.periodStart;d<=target.periodEnd;d++){
       n=off.has(d)?n+1:0;
       if(n>author.maxConsecutive)return conflict;
     }
-    writes.push({path:wishId,version:wish?.version,data:{employeeId:self,period:w.key,name:author.name,dept:author.dept,sub:author.sub,
+    writes.push({path:wishId,version:wish?.version,data:{employeeId:self,period:target.key,name:author.name,dept:author.dept,sub:author.sub,
       offDays,strictDays,dayComments,dayShifts,comment,shiftGroups:[],submittedAt:new Date(now).toISOString()}});
   }else if(cmd.action==='feedback'){
     if(typeof cmd.text!=='string'||!cmd.text.trim()||cmd.text.length>2000||/[<>]/.test(cmd.text))return conflict;
@@ -186,6 +195,7 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
   // A rejection also requires the manager to still be on duty at commit time.
   if(cmd.action==='reject')
     writes.push({path:'schedules/'+cfg.key,version:schedule.version,data:{cells:schedule.data.cells},mask:['cells']});
-  if(!await store.commitWork(s,writes))return conflict;
+  const dutyCheck=['approve','reject'].includes(cmd.action)?{path:'schedules/'+month.key,version:monthly?.version}:null;
+  if(!await store.commitWork(s,writes,dutyCheck))return conflict;
   return workspace(store,s,self,now);
 }

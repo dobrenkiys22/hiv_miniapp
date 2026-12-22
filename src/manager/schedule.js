@@ -29,6 +29,7 @@ async function loadMgrSchedule() {
     state._swapSchedCells = data.cells || {};
     state._swapSchedManagerData = data.managers || {};
     state._swapSchedMeta = { year, monthIdx, periodStart, periodEnd, month };
+    const monthEnd = new Date(year,monthIdx+1,0).getDate();
     const mgrData = (state._swapSchedManagerData)[state.currentManager.id];
     if (!mgrData) {
       if (cont) cont.innerHTML = '<div class="card" style="padding:1rem;color:rgba(255,255,255,0.4);text-align:center;">График не составлен</div>';
@@ -37,15 +38,21 @@ async function loadMgrSchedule() {
     const days  = mgrData.days  || {};
     const zones = mgrData.zones || {};
     if (cont) {
-      cont.innerHTML = `<div class="section"><div class="s-label">${month} ${year} (${periodStart}–${periodEnd})</div><div id="mgr-strip" class="day-grid"></div></div>`;
+      cont.innerHTML = `<div class="section"><div class="s-label">${month} ${year} (1–${monthEnd})</div><div id="mgr-strip" class="day-grid"></div></div>`;
       const dowFn = (d) => { const dt = new Date(year, monthIdx, d); return dt.getDay(); };
-      renderMyStripFirebase('mgr-strip', days, zones, dowFn, periodStart, periodEnd, year, monthIdx);
+      renderMyStripFirebase('mgr-strip', days, zones, dowFn, 1, monthEnd, year, monthIdx);
+      if (db.upcomingManager) {
+        const {month:next,row} = db.upcomingManager;
+        const idx = MONTHS_RU[next.month];
+        cont.insertAdjacentHTML('beforeend', `<div class="section"><div class="s-label">${next.month} ${next.year} (1–${next.periodEnd})</div><div id="mgr-next-strip" class="day-grid"></div></div>`);
+        renderMyStripFirebase('mgr-next-strip',row.days,row.zones,d=>new Date(next.year,idx,d).getDay(),1,next.periodEnd,next.year,idx);
+      }
     }
     if (nextShiftCont) {
       const today = scheduleToday(year, monthIdx);
       let nextDay = null;
-      for (let d = Math.max(today, periodStart); d <= periodEnd; d++) {
-        if (days[String(d)] && days[String(d)] !== 'В') { nextDay = d; break; }
+      for (let d = Math.max(today, 1); d <= monthEnd; d++) {
+        if (days[String(d)] && days[String(d)] !== 'off') { nextDay = d; break; }
       }
       if (nextDay) {
         const shift = days[String(nextDay)];

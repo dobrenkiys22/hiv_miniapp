@@ -232,6 +232,11 @@
     <div class="mgr-main">
       <!-- SCHEDULE TAB -->
       <div class="tab-panel active" id="tab-schedule">
+        <div class="schedule-modes">
+          <button id="staff-period" aria-pressed="true">Сотрудники</button>
+          <button id="manager-period" aria-pressed="false">Менеджеры · месяц</button>
+          <input type="month" id="manager-month" aria-label="Месяц графика менеджеров" hidden>
+        </div>
         <div class="grid-wrap">
           <table class="sched-tbl" id="sched-tbl"></table>
         </div>

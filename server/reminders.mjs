@@ -1,3 +1,4 @@
+import {managerMonth} from './manager-month.mjs';
 import {period} from './workspace.mjs';
 import {taskId} from './task-id.mjs';
 import {moscowDay,shortDate} from './tasks.mjs';
@@ -47,21 +48,28 @@ export async function plan(store,s,now){
       shortDate(e.sortKey)+(e.time?' · '+e.time:'')+' · '+e.title).join('\n')+
       (fresh.length>5?'\nЕщё '+(fresh.length-5)+' в календаре.':''),now,null,'events');
     if(old.open!==open){
-      const label=open?'📝 Открыт сбор пожеланий на '+cfg.month+' · '+cfg.periodStart+'–'+cfg.periodEnd+
-        '. До '+shortDate(cfg.wishDeadline.slice(0,10))+' в '+cfg.wishDeadline.slice(11,16)+' МСК.':'✅ Сбор пожеланий закрыт.';
-      notify(s,audience.map(a=>a.id),label,now,null,open?'wishes':'wishesClosed');
+      for(const manager of [false,true]){
+        const recipients=audience.filter(a=>(a.role==='manager')===manager);
+        if(!recipients.length)continue;
+        const range=manager?managerMonth(cfg):cfg;
+        const label=open?'📝 Открыт сбор пожеланий на '+cfg.month+' · '+range.periodStart+'–'+range.periodEnd+
+          '. До '+shortDate(cfg.wishDeadline.slice(0,10))+' в '+cfg.wishDeadline.slice(11,16)+' МСК.':'✅ Сбор пожеланий закрыт.';
+        notify(s,recipients.map(a=>a.id),label,now,null,open?'wishes':'wishesClosed');
+      }
     }
     if(evening&&next.evening!==today){
       const tomorrow=moscowDay(now+day),week=moscowDay(now+7*day);
       const schedulePeriod=[cfg,cfg.nextPeriod?.published&&cfg.nextPeriod,roster.find(a=>a.previous)?.previous].find(c=>covers(c,tomorrow));
       const schedule=schedulePeriod?(await store.getDoc('schedules/'+period(schedulePeriod).key))?.data:null;
+      const monthly=await store.getDoc('schedules/managers_'+tomorrow.slice(0,7));
+      const managerRows=monthly?.data.managers??schedule?.managers;
       const staff=await store.staff();
       const d=Number(tomorrow.slice(-2));
       const until=Date.parse(tomorrow+'T00:00:00+03:00');
       for(const person of audience){
         const id=person.id,manager=person.role==='manager';
         if(!manager&&!staff[id])continue;
-        const row=(manager?schedule?.managers:schedule?.cells)?.[id];
+        const row=(manager?managerRows:schedule?.cells)?.[id];
         const shift=row?.days?.[d];
         if(shift&&shift!=='off'&&!(manager?person:staff[id]).vacationDays?.includes(d)){
           notify(s,[id],shiftMessage(manager?person:staff[id],tomorrow,shift,row.zones?.[d]),now,null,'shift');

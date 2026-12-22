@@ -102,6 +102,7 @@ export function startPilot({pilot, session}) {
     task:command=>send(command),
     createEvent:event=>send({action:'createEvent',event}),
     hasDutyManager:day=>!pilot.staffedDays||pilot.staffedDays.includes(day),
+    get upcomingManager(){return pilot.upcomingManager;},
     get reviews(){return pilot.manager?pilot.requests:[];},
     get month(){return pilot.config.month;},
     decide:(id,action)=>send({id,action}),

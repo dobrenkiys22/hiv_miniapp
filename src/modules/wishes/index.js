@@ -1,3 +1,4 @@
+import { managerMonth } from '../../utils/manager-month.mjs';
 import { db } from '../../services/firebase.js';
 import { MONTHS_RU } from '../../utils/months.js';
 import { state } from '../../core/state.js';
@@ -27,6 +28,7 @@ function deadline(value) {
 export async function setupWishes(manager, requested) {
   const button = document.querySelector(manager ? '#mgr-wishes-btn' : '[data-aji-tab="wishes"]');
   const bar = button.closest('.tab-bar');
+  document.getElementById('employee-wish-options').hidden = manager;
   if (manager) bar.before(document.getElementById('tab-wishes'));
   let timer, previous;
   const refresh = async () => {
@@ -78,10 +80,11 @@ async function loadWishesTab() {
   try {
     const cfgSnap = await db.collection('config').doc('main').get();
     if (!cfgSnap.exists) { loadingEl.textContent = 'Период не настроен.'; return; }
-    const cfg = db.wishConfig || cfgSnap.data();
+    const raw = cfgSnap.data();
+    const cfg = db.wishConfig || (state.currentManager ? {...managerMonth(raw),wishDeadline:raw.wishDeadline} : raw);
     const { month, year, periodStart, periodEnd, wishDeadline } = cfg;
     const monthIdx = MONTHS_RU[month.toLowerCase()] ?? 8;
-    const periodKey = `${year}_${month}_${periodStart}-${periodEnd}`;
+    const periodKey = cfg.key || `${year}_${month}_${periodStart}-${periodEnd}`;
     wishesPeriod = { month, year: parseInt(year), periodStart: parseInt(periodStart), periodEnd: parseInt(periodEnd), periodKey, monthIdx, wishDeadline: wishDeadline || '' };
 
     // Сбрасываем состояние
@@ -182,6 +185,7 @@ function toggleWishOff(d, cell, dw) {
 
 // ── Комментарии к строгим дням ──
 function renderStrictComments() {
+  if (state.currentManager) return;
   const wrap = document.getElementById('wishes-strict-cmt-wrap');
   const list = document.getElementById('wishes-strict-cmt-list');
   if (!wrap || !list || !wishesPeriod) return;
@@ -221,6 +225,7 @@ function applyWishShift(val) {
 }
 
 function renderWishShiftList() {
+  if (state.currentManager) return;
   if (!wishesPeriod) return;
   const { periodStart, periodEnd, year, monthIdx } = wishesPeriod;
   const list = document.getElementById('wish-shift-list');
@@ -305,8 +310,8 @@ async function saveWishes() {
     const { periodKey } = wishesPeriod;
     const docId = `${periodKey}_${wishAuthor().id}`;
     const comment = (document.getElementById('wish-comment')?.value || '').trim();
-    const dayShifts = Object.fromEntries(wSt.shifts);
-    const dayComments = Object.fromEntries(wSt.dayComments);
+    const dayShifts = state.currentManager ? {} : Object.fromEntries(wSt.shifts);
+    const dayComments = state.currentManager ? {} : Object.fromEntries(wSt.dayComments);
 
     await db.collection('wishes').doc(docId).set({
       employeeId  : wishAuthor().id,

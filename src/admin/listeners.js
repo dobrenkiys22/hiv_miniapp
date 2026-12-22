@@ -1,3 +1,4 @@
+import { managerMonth } from '../utils/manager-month.mjs';
 import { state } from './shared.js';
 import { renderSchedGrid } from './schedule.js';
 import { renderWishes, renderStatus } from './wishes.js';
@@ -20,7 +21,7 @@ function resetSchedListener() {
 
 function resetWishesListener() {
   if (state.unsubWishes) { state.unsubWishes(); state.unsubWishes = null; }
-  state.unsubWishes = state.db.collection('wishes').where('period','==',state.periodKey).onSnapshot(snap => {
+  state.unsubWishes = state.db.collection('wishes').where('period','in',[state.periodKey,managerMonth(state.appCfg).key]).onSnapshot(snap => {
     state.wishesArr = snap.docs.map(d => d.data());
     if (document.getElementById('screen-manager').classList.contains('active') && state.isMgr) {
       renderWishes(); renderStatus(); renderSchedGrid();

@@ -1,3 +1,4 @@
+import { managerMonth } from '../utils/manager-month.mjs';
 import { state } from './shared.js';
 import { showScr, toast } from './ui.js';
 import { renderMgrPeriodLbl, renderSchedGrid } from './schedule.js';
@@ -15,7 +16,7 @@ async function loadMgr() {
   try {
     // Initial wishes load (non-fatal — если нет прав на wishes, всё равно входим)
     try {
-      const wSnap = await state.db.collection('wishes').where('period','==',state.periodKey).get();
+      const wSnap = await state.db.collection('wishes').where('period','in',[state.periodKey,managerMonth(state.appCfg).key]).get();
       state.wishesArr   = wSnap.docs.map(d => d.data());
     } catch(we) {
       console.warn('wishes load failed (check Firestore Rules):', we);

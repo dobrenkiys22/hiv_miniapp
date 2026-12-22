@@ -119,13 +119,33 @@
   background: rgba(245,64,41,0.18); border-color: rgba(245,64,41,0.55); color: #F54029; font-weight: 700;
 }
 
-#wishes-content.wish-saved > div:not(#wishes-already-note),
+#wishes-content { --wish-green:#79e7a6; }
+#wishes-content svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+#wishes-content .wish-period {
+  display:flex; align-items:center; justify-content:space-between; gap:.5rem;
+  padding:15px 16px; margin:0 1rem; border-radius:17px;
+}
+#wishes-period-title { display:block; color:#fff; }
+#wishes-period-title::first-letter { text-transform:uppercase; }
+#wishes-content > .section .s-label { color:#dedee7; }
+.wish-period-caption { font-size:13px; margin-top:5px; color:#aaaabe; }
+#wishes-status-badge { display:none; }
+#wishes-content.wish-saved .wish-period { background:#142720; border:1px solid #285340; }
+.wish-saved #wishes-status-badge {
+  display:flex; align-items:center; gap:5px; color:var(--wish-green); background:#193b32;
+  font-size:14px; font-weight:700; padding:7px 12px; border-radius:20px;
+}
+#wishes-edit {
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  font-family:inherit; background:#b5352c; border-radius:13px; min-height:45px; font-size:16px;
+}
+
 #wishes-already-note[hidden] { display:none; }
 #wishes-already-note, #wishes-confirm {
   padding:1.25rem; text-align:center; color:#fff; line-height:1.5;
 }
-#wishes-already-note { margin:1.25rem 1rem; }
-#wishes-already-note p { margin:0 0 1rem; }
+#wishes-already-note { margin:12px 1rem; background:#19191f; border:1px solid #292930; border-radius:17px; padding:15px 16px; color:#e3e3ed; }
+#wishes-already-note p { max-width:27ch; margin:0 auto 14px; line-height:1.35; text-wrap:balance; }
 #wishes-confirm {
   margin:auto; box-sizing:border-box; width:min(90vw,360px);
   border:1px solid #ffffff24; border-radius:20px; background:#201e20;

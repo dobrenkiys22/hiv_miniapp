@@ -1,3 +1,4 @@
+import {managerMonth} from './manager-month.mjs';
 import { taskId } from './task-id.mjs';
 import {randomUUID} from 'node:crypto';
 
@@ -49,7 +50,9 @@ export function delivery(store,token,request=fetch,clock=Date.now){
       }else if(n.requestId){
         const r=s.work.requests.find(r=>r.id===n.requestId&&r.status==='review');
         if(!r)continue;
-        const schedule=await store.getDoc('schedules/'+r.schedId);
+        const [year,month]=r.schedId.split('_');
+        const schedule=await store.getDoc('schedules/'+managerMonth({year:+year,month}).key)
+          ??await store.getDoc('schedules/'+r.schedId);
         if(!['Х','У','Д12','В'].includes(schedule?.data.managers?.[n.id]?.days?.[r.day]))continue;
       }
       let ok=false;

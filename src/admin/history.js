@@ -15,7 +15,7 @@ async function renderHistory() {
       body.innerHTML = '<div class="hist-empty">Нет сохранённых периодов</div>';
       return;
     }
-    const periods = snap.docs.map(doc => ({ key: doc.id, ...parsePeriodKey(doc.id), empCount: Object.keys(doc.data().cells || {}).length }));
+    const periods = snap.docs.filter(doc=>!doc.id.startsWith('managers_')).map(doc => ({ key: doc.id, ...parsePeriodKey(doc.id), empCount: Object.keys(doc.data().cells || {}).length }));
     periods.sort((a,b) => {
       if (a.year !== b.year) return b.year - a.year;
       if (a.monthN !== b.monthN) return b.monthN - a.monthN;
