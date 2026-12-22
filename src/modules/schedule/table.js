@@ -1,5 +1,5 @@
 import { MONTHS_RU_GEN, scheduleToday } from '../../utils/months.js';
-import { isWork, managerShift } from './composition.js';
+import { compositionZone, isWork, managerShift } from './composition.js';
 import { EMPLOYEES } from '../../services/employees.js';
 import { state } from '../../core/state.js';
 export { DOW, zoneClass, zoneKey, empGroup, ZONE_COLORS_MAP, renderFullTable };
@@ -126,6 +126,7 @@ function zoneKey(zone) {
   if (z === 'лифт')   return 'lift';
   if (z === 'печка')  return 'pechka';
   if (z === 'мангал') return 'mangal';
+  if (z === 'посуда') return 'dishes';
   return '';
 }
 
@@ -149,7 +150,7 @@ function empGroup(emp) {
 }
 
 // Цвета зон для имён
-const ZONE_COLORS_MAP = { bar:'#4caf7d', lift:'#8ab4f8', pechka:'#f5a83e', mangal:'#c5a5ff' };
+const ZONE_COLORS_MAP = { bar:'#4caf7d', lift:'#8ab4f8', pechka:'#f5a83e', mangal:'#F54029', dishes:'#fff' };
 
 function renderFullTable() {
   renderHallWeek(false);
@@ -214,6 +215,7 @@ export function renderHallWeek(manager) {
       const me = manager ? state.currentManager : state.currentEmployee;
       for (const person of people) {
         const data = source?.[person.id];
+        const role = isManager ? 'manager' : empGroup(person);
         const row = body.insertRow();
         row.className = 'ft-row' + (manager === isManager && person.id === me?.id ? ' ft-row-me' : '');
         row.insertCell().textContent = person.name;
@@ -230,7 +232,7 @@ export function renderHallWeek(manager) {
           value.className = 'ft-shift' + (isManager ? ' manager-label' : '');
           value.textContent = isManager ? managerShift(shift) : shift;
           cell.append(value);
-          const zone = data.zones?.[d];
+          const zone = compositionZone(role, data.zones?.[d]);
           if (zone) {
             const badge = document.createElement('small');
             badge.style.color = ZONE_COLORS_MAP[zoneKey(zone)] || '';

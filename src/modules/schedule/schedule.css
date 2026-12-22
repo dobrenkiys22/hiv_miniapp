@@ -102,3 +102,10 @@
 .ft-row-me td:first-child { box-shadow:inset 3px 0 #f54029; }
 .ft-row .ft-off { color:#747481; }
 .ft-row small { display:block; font-size:clamp(9px,2.6vw,11px); margin-top:2px; }
+
+.composition-person {
+  display:grid; grid-template-columns: minmax(0, 38%) 2rem 1fr;
+  align-items:center; gap:0.5rem; padding:0.28rem 0.5rem;
+  margin-bottom:0.15rem; background:rgba(255,255,255,0.04); border-radius:8px;
+  overflow-wrap:anywhere;
+}

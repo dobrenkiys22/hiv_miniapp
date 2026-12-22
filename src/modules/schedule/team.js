@@ -1,5 +1,5 @@
 import { MONTHS_RU_GEN } from '../../utils/months.js';
-import { compositionCalendar, isWork } from './composition.js';
+import { compositionCalendar, compositionZone, isWork } from './composition.js';
 import { empGroup } from './table.js';
 import { EMPLOYEES } from '../../services/employees.js';
 import { state } from '../../core/state.js';
@@ -23,12 +23,12 @@ function renderNextShiftComposition(selectedDay) {
   const { picker, displayDay } = compositionCalendar(state._swapSchedMeta, myDays,
     selectedDay || state._selectedCompositionDay, renderNextShiftComposition);
   state._selectedCompositionDay = displayDay;
-  const ZONE_COLORS_MAP2 = { 'бар':'#4caf7d','лифт':'#8ab4f8','печка':'#f5a83e','мангал':'#F54029' };
+  const ZONE_COLORS_MAP2 = { 'бар':'#4caf7d','лифт':'#8ab4f8','печка':'#f5a83e','мангал':'#F54029','посуда':'#fff' };
   function zoneKey2(z){ return z ? z.toLowerCase().trim() : ''; }
 
   // My shift for this day
   const myShiftVal = myDays[displayDay] || 'off';
-  const myZone = myZones[displayDay] || null;
+  const myZone = compositionZone(empGroup(state.currentEmployee), myZones[displayDay]);
   const isMyOff = !myShiftVal || myShiftVal === 'off';
 
   // Gather coworkers
@@ -38,8 +38,8 @@ function renderNextShiftComposition(selectedDay) {
     const empData = state._swapSchedCells[emp.id] || {};
     const shift = (empData.days || {})[displayDay] || '';
     if (!shift || shift === 'off') return;
-    const zone = (empData.zones || {})[displayDay] || null;
     const role = empGroup(emp);
+    const zone = compositionZone(role, empData.zones?.[displayDay]);
     const zk = zoneKey2(zone);
     const zColor = ZONE_COLORS_MAP2[zk] || '';
     const nameStyle = zColor ? `color:${zColor};font-weight:600` : '';
@@ -81,8 +81,8 @@ function renderNextShiftComposition(selectedDay) {
       for (const {emp, shift, zone, zColor} of items) {
         const zoneBadge = zone ? `<span style="font-size:0.65rem;color:${zColor||'rgba(255,255,255,0.5)'};font-weight:600">${zone}</span>` : '';
         const nameColor = zColor ? zColor : 'rgba(255,255,255,0.9)';
-        h += `<div style="display:flex;align-items:center;gap:0.5rem;padding:0.28rem 0.5rem;margin-bottom:0.15rem;background:rgba(255,255,255,0.04);border-radius:8px;">
-          <span style="color:${nameColor};font-size:0.8rem;font-weight:600;min-width:60px">${emp.name}</span>
+        h += `<div class="composition-person">
+          <span style="color:${nameColor};font-size:0.8rem;font-weight:600">${emp.name}</span>
           <span style="color:rgba(255,255,255,0.35);font-size:0.7rem">${shift}</span>
           ${zoneBadge}
         </div>`;

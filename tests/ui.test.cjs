@@ -961,6 +961,7 @@ test('Менеджер в Telegram: месячные пожелания и об�
   const {act,docs}=fixture();
   docs['schedules/managers_2027-01']={cells:{},managers:{m:{days:{31:'Х'}}}};
   docs['schedules/'+period].managers.n.days[24]='Х';
+  docs['schedules/'+period].cells.d={days:{23:'Д12',24:'В'},zones:{24:'мангал'}};
   const p=await open(t,false,{pending:true,tab:'wishes'});
   await p.clock.setFixedTime(new Date(now));
   const headers={'Access-Control-Allow-Origin':'https://app.test'};
@@ -1001,6 +1002,12 @@ test('Менеджер в Telegram: месячные пожелания и об�
   assert.deepEqual(await grid.locator('.my-work').allTextContents(),['23']);
   await grid.locator('.my-work').click();
   assert.ok(await p.locator('#mgr-compose-content2').getByText('В',{exact:true}).count() >= 2);
+  const rows = p.locator('#mgr-compose-content2 .composition-person');
+  assert.equal(await rows.getByText('посуда',{exact:true}).count(),1);
+  const x = (await rows.getByText('бар',{exact:true}).boundingBox()).x;
+  await grid.getByText('24',{exact:true}).click();
+  assert.equal(await rows.getByText('посуда',{exact:true}).count(),0);
+  assert.equal((await rows.getByText('мангал',{exact:true}).boundingBox()).x,x);
   await grid.locator('button').first().click();
   assert.equal(await grid.locator('[aria-pressed=true]').innerText(),'16');
   await p.click('#msst-all');
@@ -1008,6 +1015,10 @@ test('Менеджер в Telegram: месячные пожелания и об�
   assert.ok((await p.locator('#mgr-sub-all .manager-label').allTextContents()).includes('Весь день'));
   const nav = p.locator('#mgr-full-table-label-a button');
   const hall = p.locator('#mgr-full-table-a');
+  for (const [zone,color] of [['посуда','rgb(255, 255, 255)'],['мангал','rgb(245, 64, 41)']]) {
+    const badge = hall.getByText(zone,{exact:true});
+    assert.equal(await badge.evaluate(el=>getComputedStyle(el).color),color);
+  }
   assert.equal(await hall.locator('.ft-row-me').count(),1);
   assert.match(await hall.locator('.ft-head-day').first().innerText(),/21/);
   await nav.first().click();

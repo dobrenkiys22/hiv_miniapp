@@ -38,3 +38,7 @@ export function compositionCalendar(meta, days, requested, select) {
   picker.append(legend, grid);
   return { picker, displayDay };
 }
+
+export function compositionZone(role, zone) {
+  return zone?.trim() || (role === 'runner' ? 'посуда' : '');
+}
