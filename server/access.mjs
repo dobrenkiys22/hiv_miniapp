@@ -1,3 +1,4 @@
+import {participants} from './participants.mjs';
 import {workspace} from './workspace.mjs';
 import {book} from './booking.mjs';
 import {createHash, createHmac, randomBytes, timingSafeEqual} from 'node:crypto';
@@ -79,6 +80,11 @@ export function accessService(store, secret, clock=Date.now,sheets,indexKey) {
     for(let i=0;i<5;i++){
       const s=await store.read(), link=s.links[identity.key];
       if(!active(s,link)||link.nonce!==identity.nonce)return deny;
+      if(cmd?.action==='participants'){
+        const user=active(s,link);
+        if(!user.work||user.role!=='manager')return deny;
+        return participants(s,cmd.id);
+      }
       if(active(s,link).work)return cmd?.action?workspace(store,s,link.id,clock(),cmd):deny;
       if(cmd?.action==='read')return {pilot:view(s,link.id,clock())};
       if(!cmd||!mutate(s,link.id,cmd,clock()))return {error:'conflict'};

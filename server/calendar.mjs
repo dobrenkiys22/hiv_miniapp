@@ -1,3 +1,4 @@
+import {participants} from './participants.mjs';
 import {ownerReport} from './responses.mjs';
 import {announcement,linkRegistration,sheetLink,readSheet} from './registration.mjs';
 import {createHash,createHmac,timingSafeEqual} from 'node:crypto';
@@ -91,6 +92,7 @@ export function calendarService(store,config,clock=Date.now,sheets,authorize){
           return true;
         });
       }
+      if(action==='participants')return participants(await store.read(),id);
       if(action==='responses')return ownerReport(await store.read(),id);
       if(action==='create'){
         const entry=calendarEvent(event);

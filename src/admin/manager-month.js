@@ -66,7 +66,10 @@ export function setupMonthSelector(render) {
   managers.onclick = picker.onchange = () => select(true);
 }
 
+export const managerShifts = ['У','В','Х',''];
+
 export async function saveManagerCell(field,value) {
+  if (field === 'days' && !managerShifts.includes(value)) return;
   const view = active;
   if (!view?.rows) return;
   const {popupEmpId:id,popupDay:day} = state;

@@ -1,3 +1,4 @@
+import { setupParticipants } from '../modules/events/participants.js';
 import {calendar,changeCalendar,hasCalendarCode} from './calendar.js';
 import { state } from './shared.js';
 import { toast } from './ui.js';
@@ -5,6 +6,7 @@ export { loadAdminEvents, addEvent, toggleEventPast, deleteEvent };
 
 // ── СОБЫТИЯ ──
 const today=()=>new Date(Date.now()+10800000).toISOString().slice(0,10);
+setupParticipants(document.getElementById('tab-events'),id=>changeCalendar({action:'participants',id}));
 let stamp='';
 let loading=false;
 async function loadAdminEvents(background=false) {
@@ -53,7 +55,7 @@ function renderAdminEvents() {
         ${ev.sheetUrl ? `<div style="font-size:0.7rem;color:#27ae60;">📊 Google Таблица</div>` : ''}
         ${calendar.events[ev.id] ? `<button class="btn-xs" onclick="editSheet('${ev.id}')">Таблица</button>
         ${ev.sheetUrl? `<button class="btn-xs" onclick="sheetCheck('${ev.id}')">Проверить доступ</button><button class="btn-xs" onclick="checkAttendance('${ev.id}')">Сверить запись</button>`:''}
-        ${ev.sheetUrl? `<button class="btn-xs" onclick="showResponses('${ev.id}')">Ответы HiV</button><div id="responses-${ev.id}"></div>`:''}
+        ${ev.sheetUrl||ev.internalSignup? `<button class="btn-xs" onclick="showResponses('${ev.id}')">Ответы HiV</button><div id="responses-${ev.id}"></div>`:''}
         <div id="attendance-${ev.id}"></div>` : ''}
       </div>
       <div style="display:flex;gap:0.4rem;flex-shrink:0;">
@@ -195,8 +197,8 @@ export async function showResponses(id){
   catch {box.textContent='Проверь код владельца и подключение';return;}
   if(!box.isConnected||!document.querySelector('#tab-events.active'))return;
   box.style.cssText='font-size:13px;line-height:1.55;overflow-wrap:anywhere;margin-top:8px';
-  box.textContent='Ответы HiV · Статус в таблице подтверждается после записи.';
-  for(const [status,label] of [['booked','Подтверждены в таблице'],['pending','Требуют проверки'],['coming','Тестовые ответы HiV'],['declined','Не смогут'],['waiting','Не ответили']]){
+  box.textContent=calendar.events[id]?.sheetUrl?'Ответы HiV · Статус в таблице подтверждается после записи.':'Ответы HiV';
+  for(const [status,label] of [['booked','Подтверждены в таблице'],['pending','Требуют проверки'],['coming',calendar.events[id]?.sheetUrl?'Ответили в HiV':'Записались в HiV'],['declined','Не смогут'],['waiting','Не ответили']]){
     const group=answers.filter(row=>row.status===status);
     const heading=document.createElement('h4');
     heading.textContent=label+' · '+group.length;

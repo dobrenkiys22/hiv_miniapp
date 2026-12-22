@@ -165,6 +165,16 @@ test('Сотрудник: график, события и магазин', async
   for (const tab of ['sched', 'events']) {
     await p.click(`button.tb-item[onclick^="switchTab('${tab}'"]`);
     await p.waitForSelector('#tab-' + tab);
+    if (tab === 'sched') {
+      await p.click('#sst-next');
+      const grid = p.locator('#sub-next .wish-day-grid');
+      await grid.waitFor({timeout:3000});
+      await grid.locator('button').last().click();
+      assert.equal(await grid.locator('button').last().getAttribute('aria-pressed'),'true');
+      await p.click('#sst-all');
+      await p.waitForSelector('#full-table-a .ft-row-me');
+      assert.equal(await p.locator('#full-table-a .ft-head-day').count(),7);
+    }
   }
   assert.equal(await p.isVisible('[data-aji-tab="game"]'), false);
   await p.evaluate(() => document.querySelector('[data-aji-tab="game"]').click());
@@ -934,6 +944,7 @@ test('Админка: отдельный месяц менеджеров сох�
   assert.equal(await cells.count(),31);
   assert.equal(await p.locator('#sched-tbl [data-empid=alice]').count(),0);
   await cells.last().click();
+  assert.deepEqual(await p.locator('#cell-popup .pop-shift').allTextContents(),['У','В','Х','Выходной']);
   await p.locator('#cell-popup button').filter({hasText:'Х'}).first().click();
   const data=await p.evaluate(()=>window.testData.schedules);
   assert.deepEqual(data['managers_2030-08'].managers.bob.days,{1:'У',30:'Х',31:'Х'});
@@ -946,9 +957,10 @@ test('Админка: отдельный месяц менеджеров сох�
 });
 
 test('Менеджер в Telegram: месячные пожелания и общий комментарий без выбора смен',async t=>{
-  const {fixture,now}=await import('./workspace-fixture.mjs');
+  const {fixture,now,period}=await import('./workspace-fixture.mjs');
   const {act,docs}=fixture();
   docs['schedules/managers_2027-01']={cells:{},managers:{m:{days:{31:'Х'}}}};
+  docs['schedules/'+period].managers.n.days[24]='Х';
   const p=await open(t,false,{pending:true,tab:'wishes'});
   await p.clock.setFixedTime(new Date(now));
   const headers={'Access-Control-Allow-Origin':'https://app.test'};
@@ -980,8 +992,35 @@ test('Менеджер в Telegram: месячные пожелания и об�
   assert.deepEqual(wish.dayComments,{});
   assert.equal(wish.comment,'Общий');
   await p.click('#mgr-tab-bar button:nth-child(2)');
-  assert.equal(await p.locator('#mgr-strip .day-card').count(),31);
-  assert.equal(await p.innerText('#mgr-next-strip .work .dc-num'),'31');
+  assert.deepEqual(await p.locator('#mgr-strip .mgr-work b').allTextContents(),['23']);
+  assert.equal(await p.innerText('#mgr-next-strip .mgr-work strong'),'Весь день');
+  await p.click('#msst-next');
+  const grid = p.locator('#mgr-compose-content2 .wish-day-grid');
+  assert.equal(await grid.locator('.wish-weekday').count(),7);
+  assert.equal(await grid.locator('button').first().evaluate(el=>Array.from(el.parentNode.children).indexOf(el)),9);
+  assert.deepEqual(await grid.locator('.my-work').allTextContents(),['23']);
+  await grid.locator('.my-work').click();
+  assert.ok(await p.locator('#mgr-compose-content2').getByText('В',{exact:true}).count() >= 2);
+  await grid.locator('button').first().click();
+  assert.equal(await grid.locator('[aria-pressed=true]').innerText(),'16');
+  await p.click('#msst-all');
+  assert.ok((await p.locator('#mgr-sub-all .manager-label').allTextContents()).includes('В'));
+  assert.ok((await p.locator('#mgr-sub-all .manager-label').allTextContents()).includes('Весь день'));
+  const nav = p.locator('#mgr-full-table-label-a button');
+  const hall = p.locator('#mgr-full-table-a');
+  assert.equal(await hall.locator('.ft-row-me').count(),1);
+  assert.match(await hall.locator('.ft-head-day').first().innerText(),/21/);
+  await nav.first().click();
+  assert.ok(await nav.first().isDisabled());
+  assert.equal(await hall.locator('thead .outside').count(),2);
+  await nav.last().click();
+  await nav.last().click();
+  assert.ok(await nav.last().isDisabled());
+  assert.equal(await hall.locator('thead .outside').count(),3);
+  for (const width of [320,390]) {
+    await p.setViewportSize({width,height:740});
+    assert.ok(await hall.evaluate(el=>el.scrollWidth <= el.clientWidth+1));
+  }
 });
 
 test('Пожелания: даты обеих половин января выровнены по неделям',async t=>{
@@ -1078,4 +1117,49 @@ test('Админка: день рождения менеджера можно д
   await p.locator('#mgr-list-admin [title="День рождения"]').filter({hasText:'27.04'}).waitFor();
   assert.equal(birthdays.example.date,'27.04');
   assert.equal(await p.evaluate(()=>window.testData.managers.example.birthday),undefined);
+});
+
+test('Записались в админке и у менеджера: имена, таблица, ошибки и прошедшие события',async t=>{
+  for(const admin of [true,false]){
+    const p=await open(t,admin,admin?{}:{pending:true,tab:'events'});
+    const headers={'Access-Control-Allow-Origin':'https://app.test'};
+    const row={title:'Курс',sortKey:'2099-12-01',id:'course',confirmed:['Анна'],pending:[],unconfirmed:[]};
+    const events=[row,{...row,id:'table',title:'Тренинг',sheet:true,confirmed:[],pending:['Борис'],unconfirmed:['Алиса']},
+      {...row,id:'past',title:'Прошлое',sortKey:'2020-12-01'}];
+    let failed=false;
+    await p.route(admin?'**/calendar':'**/pilot/action',route=>{
+      const body=route.request().postDataJSON();
+      const {action,id}=admin?body:body.command;
+      if(action!=='participants')return route.fulfill({headers,json:{events:{},birthdays:{}}});
+      if(id&&!failed){failed=true;return route.fulfill({headers,json:{error:'sheet'}});}
+      return route.fulfill({headers,json:{participants:id?['Саша']:events}});
+    });
+    if(admin){
+      await p.waitForSelector('#screen-manager');
+      await p.click('[data-tab="events"]');
+    }else{
+      const {fixture}=await import('./workspace-fixture.mjs');
+      const {pilot}=await fixture().act('m');
+      const profiles=[require('node:crypto').createHash('sha256').update('manager:m').digest('hex')];
+      await p.route('**/telegram/bind',route=>route.fulfill({headers,json:{pilot,profiles,session:'mock'}}));
+      await p.getByLabel('PIN',{exact:true}).fill('81746293');
+      await p.click('#access-actions button');
+    }
+    await p.getByRole('button',{name:'Записались',exact:true}).click();
+    const panel=p.locator('.event-participants');
+    await panel.getByText('Анна',{exact:true}).first().waitFor();
+    assert.equal(await panel.getByText('Прошлое').isVisible(),false);
+    await panel.getByText('Показать записи из таблицы').click();
+    await panel.getByText(/Не удалось прочитать/).waitFor();
+    await panel.getByText('Повторить').click();
+    await panel.getByText('Саша',{exact:true}).waitFor();
+    for(const width of admin?[1440,390]:[390,320]){
+      await p.setViewportSize({width,height:760});
+      assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    }
+    await panel.locator('summary').click();
+    await panel.getByText('Прошлое').waitFor();
+    await p.click(admin?'[data-tab="schedule"]':'#mgr-tab-bar button:first-child');
+    assert.equal(await panel.textContent(),'');
+  }
 });

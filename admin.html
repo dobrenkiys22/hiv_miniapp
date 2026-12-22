@@ -25,6 +25,7 @@
 <link rel="stylesheet" href="./src/admin/dashboard.css">
 <link rel="stylesheet" href="./src/admin/schedule.css">
 <link rel="stylesheet" href="./src/admin/settings.css">
+<link rel="stylesheet" href="./src/modules/events/participants.css">
 </head>
 <body>
 <!-- ── LOADING ── -->
@@ -270,6 +271,11 @@
       <!-- EVENTS TAB -->
       <div class="tab-panel" id="tab-events">
         <div class="admin-body" style="max-width:720px;">
+      <div class="event-switch" role="group" aria-label="Разделы событий">
+        <button type="button" aria-pressed="true">События</button>
+        <button type="button" aria-pressed="false">Записались</button>
+      </div>
+      <div class="event-main">
           <div class="adm-section">
             <h3>Управление событиями</h3>
             <button class="btn-xs prim" onclick="unlockCalendar()">Открыть календарь Telegram</button>
@@ -300,6 +306,8 @@
 
             </details>
           </div>
+      </div>
+      <div class="event-participants" hidden></div>
         </div>
       </div>
 

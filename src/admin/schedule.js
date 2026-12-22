@@ -1,4 +1,4 @@
-import { setupMonthSelector, currentMonth, saveManagerCell } from './manager-month.js';
+import { setupMonthSelector, currentMonth, saveManagerCell, managerShifts } from './manager-month.js';
 import { ZONE_CLR, ZONES, RUNNER_ZONES, WNDS } from './state.js';
 import { state } from './shared.js';
 import { toast } from './ui.js';
@@ -241,7 +241,7 @@ function openPopup(cell, evt) {
   const isRun  = cell.dataset.dept === 'Ранеры';
   const wishInfo = cell.dataset.wish || '';
   state.popupEmpId = empId; state.popupDay = day; state.popupIsMgr = cell.dataset.dept === 'manager';
-  const shifts = state.popupIsMgr ? ['Х','У','Д12','В',''] : isRun ? ['Д12','В',''] : ['У','Д12','В',''];
+  const shifts = state.popupIsMgr ? managerShifts : isRun ? ['Д12','В',''] : ['У','Д12','В',''];
   let html = '';
   html += shifts.map(s =>
     `<button class="pop-shift ${s===curSh?'cur':''}" onclick="setShift('${s}')">${s||'Выходной'}</button>`

@@ -38,6 +38,10 @@ export function startPilot({pilot, session}) {
         document.body.textContent = 'Сеанс завершён. Открой приложение заново через Telegram.';
         throw Error('Expired');
       }
+      if (command.action==='participants') {
+        if (!Array.isArray(data.participants)) throw Error('participants');
+        return data.participants;
+      }
       if (!data.pilot) throw Error(data.error||'conflict');
       pilot = data.pilot;
       showNews();
@@ -46,7 +50,7 @@ export function startPilot({pilot, session}) {
       if (pilot.work) notice.hidden = true;
       else notice.textContent = 'Тестовый график · отдельно от ресторана';
     });
-    queue = task.catch(e => { if(['no_manager','conflict'].includes(e.message))return; notice.hidden=false; notice.textContent = 'Не удалось обновить данные. Проверь соединение.'; });
+    queue = task.catch(e => { if(['no_manager','conflict','participants'].includes(e.message))return; notice.hidden=false; notice.textContent = 'Не удалось обновить данные. Проверь соединение.'; });
     return task;
   }
   function rows(name) {
@@ -103,6 +107,7 @@ export function startPilot({pilot, session}) {
     createEvent:event=>send({action:'createEvent',event}),
     hasDutyManager:day=>!pilot.staffedDays||pilot.staffedDays.includes(day),
     get upcomingManager(){return pilot.upcomingManager;},
+    participants:id=>send({action:'participants',id}),
     get reviews(){return pilot.manager?pilot.requests:[];},
     get month(){return pilot.config.month;},
     decide:(id,action)=>send({id,action}),

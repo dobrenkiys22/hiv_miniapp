@@ -1,3 +1,5 @@
+import { MONTHS_RU_GEN, scheduleToday } from '../../utils/months.js';
+import { isWork, managerShift } from './composition.js';
 import { EMPLOYEES } from '../../services/employees.js';
 import { state } from '../../core/state.js';
 export { DOW, zoneClass, zoneKey, empGroup, ZONE_COLORS_MAP, renderFullTable };
@@ -147,113 +149,97 @@ function empGroup(emp) {
 }
 
 // Цвета зон для имён
-const ZONE_COLORS_MAP = { bar:'#4caf7d', lift:'#8ab4f8', pechka:'#f5a83e', mangal:'#F54029' };
+const ZONE_COLORS_MAP = { bar:'#4caf7d', lift:'#8ab4f8', pechka:'#f5a83e', mangal:'#c5a5ff' };
 
-// ── RENDER FULL TABLE (Firebase-данные, без горизонтального скролла) ──
 function renderFullTable() {
-  const titleEl = document.getElementById('full-table-title');
-  if (!state._swapSchedCells || !state._swapSchedMeta) {
-    const el = document.getElementById('full-table-a');
-    if (el) el.innerHTML = '';
-    const el2 = document.getElementById('full-table-b');
-    if (el2) el2.innerHTML = '';
-    if (titleEl) titleEl.textContent = 'Весь зал — загрузка…';
+  renderHallWeek(false);
+}
+
+export function renderHallWeek(manager) {
+  const prefix = manager ? 'mgr-full-table-' : 'full-table-';
+  const table = document.getElementById(prefix + 'a');
+  const nav = document.getElementById(prefix + 'label-a');
+  const title = document.getElementById(prefix + 'title');
+  if (!table || !nav) return;
+  table.replaceChildren();
+  nav.replaceChildren();
+  const meta = state._swapSchedMeta;
+  if (!meta || !state._swapSchedCells) {
+    title.textContent = 'Весь зал — загрузка…';
     return;
   }
-  const { year, monthIdx, periodStart, periodEnd, month } = state._swapSchedMeta;
-  if (titleEl) titleEl.textContent = `Весь зал — ${month} ${year}`;
+  const {year, monthIdx, month, periodStart:start, periodEnd:end} = meta;
+  title.textContent = 'Весь зал — ' + month + ' ' + year;
+  const today = scheduleToday(year, monthIdx);
+  const initial = Math.min(end, Math.max(start, today));
+  let monday = initial - (new Date(year, monthIdx, initial).getDay() + 6) % 7;
+  const groups = [['Менеджеры', state.MANAGERS || [], true]];
+  for (const [key,label] of [['pro','ПРО'],['waiter','Официанты'],['runner','Раннеры']]) {
+    const people = EMPLOYEES.filter(emp => empGroup(emp) === key);
+    groups.push([label, people.sort((a,b)=>(a.order??999)-(b.order??999)), false]);
+  }
+  nav.innerHTML = '<button aria-label="Предыдущая неделя">‹</button><span aria-live="polite"></span><button aria-label="Следующая неделя">›</button>';
+  const [prev,range,next] = nav.children;
+  prev.onclick = () => { monday -= 7; draw(); };
+  next.onclick = () => { monday += 7; draw(); };
 
-  // Группируем и сортируем как в admin (по emp.order)
-  const grouped = { pro: [], waiter: [], runner: [] };
-  EMPLOYEES.forEach(emp => { const g = empGroup(emp); grouped[g].push(emp); });
-  ['pro','waiter','runner'].forEach(g => grouped[g].sort((a,b)=>(a.order??999)-(b.order??999)));
-  const allEmps = [...grouped.pro, ...grouped.waiter, ...grouped.runner];
-
-  function buildHalf(elId, labelElId, fromDay, toDay) {
-    const el = document.getElementById(elId);
-    const lEl = document.getElementById(labelElId);
-    if (!el) return;
-    if (lEl) {
-      lEl.textContent = `${fromDay}–${toDay}`;
-      lEl.style.display = '';
-    }
-    el.style.display = '';
-    const cols = toDay - fromDay + 1;
-    let html = `<colgroup><col style="width:20%">${'<col>'.repeat(cols)}</colgroup>`;
-    html += '<thead><tr>';
-    html += `<th class="ft-head-name">Имя</th>`;
-    for (let d = fromDay; d <= toDay; d++) {
-      const dow = new Date(year, monthIdx, d).getDay();
-      const isWknd = dow === 0 || dow === 6;
-      html += `<th class="ft-head-day${isWknd?' wknd':''}">${d}</th>`;
-    }
-    html += '</tr></thead><tbody>';
-    let lastGroup = null;
-    allEmps.forEach(emp => {
-      const g = empGroup(emp);
-      if (g !== lastGroup) {
-        const label = g === 'pro' ? 'ПРО' : g === 'waiter' ? 'Официанты' : 'Раннеры';
-        html += `<tr><td class="ft-group-header" colspan="${cols + 1}">${label}</td></tr>`;
-        lastGroup = g;
+  function draw() {
+    prev.disabled = monday <= start;
+    next.disabled = monday + 6 >= end;
+    range.textContent = Math.max(start,monday) + ' — ' + Math.min(end,monday+6) + ' ' + MONTHS_RU_GEN[monthIdx];
+    table.replaceChildren();
+    const days = Array.from({length:7}, (_,i) => monday + i);
+    const head = table.createTHead().insertRow();
+    head.innerHTML = '<th>Сотрудник</th>';
+    days.forEach((day,i) => {
+      const th = document.createElement('th');
+      th.className = 'ft-head-day';
+      th.textContent = DOW[(i+1)%7];
+      if (day < start || day > end) th.classList.add('outside');
+      else {
+        const date = document.createElement('b');
+        date.textContent = day;
+        th.append(date);
       }
-      const isMe = emp.id === state.currentEmployee?.id;
-      html += `<tr class="ft-row${isMe?' ft-row-me':''}">`;
-      html += `<td class="ft-name-col">${emp.name}</td>`;
-      for (let d = fromDay; d <= toDay; d++) {
-        const empData = state._swapSchedCells[emp.id] || {};
-        const shift = (empData.days || {})[d] || '';
-        const zone  = (empData.zones || {})[d] || null;
-        if (!shift || shift === 'off') {
-          html += `<td class="ft-cell ft-off">·</td>`;
-        } else {
-          const zk = zone ? 'ft-z-' + zoneKey(zone) : '';
-          const zColor = zone ? (ZONE_COLORS_MAP[zoneKey(zone)] || '') : '';
-          html += `<td class="ft-cell ${zk}"><span class="ft-shift">${shift}</span>`;
-          if (zone) html += `<span class="ft-zone" style="color:${zColor}">${zone}</span>`;
-          html += `</td>`;
-        }
-      }
-      html += '</tr>';
+      head.append(th);
     });
-    // Managers section
-    if (state._swapSchedManagerData && state.MANAGERS.length) {
-      html += `<tr><td class="ft-group-header" colspan="${cols + 1}" style="color:#F54029;">Менеджеры</td></tr>`;
-      state.MANAGERS.forEach(mgr => {
-        const mgrData = state._swapSchedManagerData[mgr.id] || {};
-        const isMe = mgr.id === state.currentManager?.id;
-        html += `<tr class="ft-row${isMe?' ft-row-me':''}">`;
-        html += `<td class="ft-name-col" style="color:#F54029;font-weight:700;">${mgr.name}</td>`;
-        for (let d = fromDay; d <= toDay; d++) {
-          const shift = (mgrData.days || {})[d] || '';
-          const zone  = (mgrData.zones || {})[d] || null;
-          if (!shift || shift === 'В') {
-            html += `<td class="ft-cell ft-off">·</td>`;
-          } else {
-            const zk = zone ? 'ft-z-' + zoneKey(zone) : '';
-            const zColor = zone ? (ZONE_COLORS_MAP[zoneKey(zone)] || '') : '';
-            html += `<td class="ft-cell ${zk}"><span class="ft-shift" style="color:#F54029;">${shift}</span>`;
-            if (zone) html += `<span class="ft-zone" style="color:${zColor}">${zone}</span>`;
-            html += `</td>`;
+    for (const [label,people,isManager] of groups) {
+      if (!people.length) continue;
+      const body = table.createTBody();
+      const heading = body.insertRow().insertCell();
+      heading.colSpan = 8;
+      heading.className = 'ft-group-header';
+      heading.textContent = label;
+      const source = isManager ? state._swapSchedManagerData : state._swapSchedCells;
+      const me = manager ? state.currentManager : state.currentEmployee;
+      for (const person of people) {
+        const data = source?.[person.id];
+        const row = body.insertRow();
+        row.className = 'ft-row' + (manager === isManager && person.id === me?.id ? ' ft-row-me' : '');
+        row.insertCell().textContent = person.name;
+        for (const d of days) {
+          const cell = row.insertCell();
+          if (d < start || d > end) continue;
+          const shift = data?.days?.[d];
+          if (!isWork(shift)) {
+            cell.className = 'ft-off';
+            cell.textContent = '·';
+            continue;
+          }
+          const value = document.createElement('span');
+          value.className = 'ft-shift' + (isManager ? ' manager-label' : '');
+          value.textContent = isManager ? managerShift(shift) : shift;
+          cell.append(value);
+          const zone = data.zones?.[d];
+          if (zone) {
+            const badge = document.createElement('small');
+            badge.style.color = ZONE_COLORS_MAP[zoneKey(zone)] || '';
+            badge.textContent = zone;
+            cell.append(badge);
           }
         }
-        html += '</tr>';
-      });
+      }
     }
-    html += '</tbody>';
-    el.innerHTML = html;
   }
-
-  const totalDays = periodEnd - periodStart + 1;
-  if (totalDays > 15) {
-    const mid = periodStart + Math.floor(totalDays / 2) - 1;
-    buildHalf('full-table-a', 'full-table-label-a', periodStart, mid);
-    buildHalf('full-table-b', 'full-table-label-b', mid + 1, periodEnd);
-  } else {
-    // Один период — скрываем вторую половину
-    buildHalf('full-table-a', 'full-table-label-a', periodStart, periodEnd);
-    const lbEl = document.getElementById('full-table-label-b');
-    const tbEl = document.getElementById('full-table-b');
-    if (lbEl) lbEl.style.display = 'none';
-    if (tbEl) tbEl.style.display = 'none';
-  }
+  draw();
 }

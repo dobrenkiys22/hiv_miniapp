@@ -334,3 +334,45 @@ test('Дата удалённого менеджера исчезает из о�
   await service.admin({...cmd,ownerToken:'owner'});
   assert.deepEqual(Object.keys(s.calendar.birthdays),['a']);
 });
+
+test('Записались: только владелец и рабочий менеджер, без отказов и личных причин',async()=>{
+  const {s,store}=fixture();
+  const id='tg-'+'a'.repeat(24);
+  s.calendar={events:{[id]:{id,title:'Курс',internalSignup:true,sortKey:'2027-01-03'}}};
+  s.responses={[id]:{a:{status:'coming'},b:{status:'declined',reason:'Личное'},demo:{status:'coming'}}};
+  s.roster=s.roster.filter(a=>['a','b','m'].includes(a.id));
+  const {createHmac}=await import('node:crypto');
+  const secret='x'.repeat(40);
+  for(const id of ['a','m'])s.links[createHmac('sha256',secret).update('tg:'+id).digest('hex')]={id,nonce:id};
+  store.read=async()=>structuredClone(s);
+  const api=accessService(store,secret,()=>now);
+  const cmd={action:'participants'};
+  const employee=await api.access('a'),mgr=await api.access('m');
+  assert.equal((await api.action(employee.session,cmd)).error,'denied');
+  assert.equal((await api.action(employee.session,{...cmd,id})).error,'denied');
+  const result=await api.action(mgr.session,cmd);
+  assert.deepEqual(result.participants[0].confirmed,['А']);
+  assert.ok(!JSON.stringify(result).includes('Личное'));
+  assert.equal((await api.action(mgr.session,{...cmd,id})).error,'conflict');
+  const admin=calendarService(store,{},()=>now,null,async token=>token==='owner');
+  assert.equal(await admin.admin(cmd),null);
+  assert.deepEqual(await admin.admin({...cmd,ownerToken:'owner'}),result);
+  delete s.responses[id].a;
+  assert.deepEqual((await api.action(mgr.session,cmd)).participants[0].confirmed,[]);
+  s.roster.find(a=>a.id==='m').active=false;
+  assert.equal((await api.action(mgr.session,cmd)).error,'denied');
+});
+
+test('Записались: статусы Google и имена из листа не смешиваются с ответами HiV',async()=>{
+  const {participants}=await import('./participants.mjs');
+  const {s}=fixture();
+  s.calendar={events:{course:{id:'course',sheetUrl:'test'},none:{id:'none'}},matches:{x:'a'}};
+  s.responses={course:{a:{status:'booked'},b:{status:'pending'},c:{status:'coming'},demo:{status:'coming'}}};
+  const {participants:rows}=await participants(s);
+  assert.equal(rows.length,1);
+  assert.deepEqual(rows[0].confirmed,['А']);
+  assert.deepEqual(rows[0].pending,['Б']);
+  assert.deepEqual(rows[0].unconfirmed,['С']);
+  assert.deepEqual(await participants(s,'course',async()=>[{key:'x',name:'А.'},{name:'Д'},{name:'Б',declined:true}]),{participants:['А','Д']});
+  assert.equal((await participants(s,'course',async()=>{throw Error('offline')})).error,'sheet');
+});

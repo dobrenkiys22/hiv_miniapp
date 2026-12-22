@@ -1,4 +1,5 @@
-import { scheduleToday } from '../../utils/months.js';
+import { MONTHS_RU_GEN } from '../../utils/months.js';
+import { compositionCalendar, isWork } from './composition.js';
 import { empGroup } from './table.js';
 import { EMPLOYEES } from '../../services/employees.js';
 import { state } from '../../core/state.js';
@@ -14,61 +15,16 @@ function renderNextShiftComposition(selectedDay) {
     return;
   }
 
-  const { year, monthIdx, periodStart, periodEnd, month } = state._swapSchedMeta;
+  const { year, monthIdx } = state._swapSchedMeta;
   const myEmpData = state._swapSchedCells[state.currentEmployee.id] || {};
   const myDays  = myEmpData.days  || {};
   const myZones = myEmpData.zones || {};
 
-  const today = scheduleToday(year, monthIdx);
-
-  // Find next working day (auto)
-  let autoNextDay = null;
-  for (let d = Math.max(today, periodStart); d <= periodEnd; d++) {
-    const v = myDays[d];
-    if (v && v !== 'off') { autoNextDay = d; break; }
-  }
-
-  // Collect all days that have at least 1 worker
-  const workDays = [];
-  for (let d = periodStart; d <= periodEnd; d++) {
-    let hasWorkers = false;
-    for (const empId in state._swapSchedCells) {
-      const s = (state._swapSchedCells[empId].days || {})[d];
-      if (s && s !== 'off') { hasWorkers = true; break; }
-    }
-    if (hasWorkers) workDays.push(d);
-  }
-
-  // Determine which day to display
-  const displayDay = selectedDay || state._selectedCompositionDay || autoNextDay || (workDays[0] ?? null);
+  const { picker, displayDay } = compositionCalendar(state._swapSchedMeta, myDays,
+    selectedDay || state._selectedCompositionDay, renderNextShiftComposition);
   state._selectedCompositionDay = displayDay;
-
-  if (!displayDay) {
-    el.innerHTML = '<div style="padding:2rem;text-align:center;color:rgba(255,255,255,0.4)">Нет смен в этом периоде</div>';
-    return;
-  }
-
-  const DOW_SHORT = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
   const ZONE_COLORS_MAP2 = { 'бар':'#4caf7d','лифт':'#8ab4f8','печка':'#f5a83e','мангал':'#F54029' };
   function zoneKey2(z){ return z ? z.toLowerCase().trim() : ''; }
-
-  // Day picker row
-  let pickerHtml = `<div style="overflow-x:auto;padding:0.6rem 0.8rem 0.2rem;display:flex;gap:0.4rem;scrollbar-width:none;">`;
-  for (const d of workDays) {
-    const dow = new Date(year, monthIdx, d).getDay();
-    const isSelected = d === displayDay;
-    const isToday = d === today;
-    const myShift = myDays[d];
-    const hasMine = myShift && myShift !== 'off';
-    const bg = isSelected ? '#F54029' : hasMine ? 'rgba(76,175,125,0.18)' : 'rgba(245,64,41,0.12)';
-    const color = isSelected ? '#fff' : hasMine ? '#4caf7d' : 'rgba(230,80,60,0.85)';
-    const border = isToday && !isSelected ? '1px solid rgba(255,255,255,0.3)' : hasMine ? '1px solid rgba(76,175,125,0.3)' : '1px solid rgba(245,64,41,0.2)';
-    pickerHtml += `<button onclick="renderNextShiftComposition(${d})" style="flex-shrink:0;background:${bg};color:${color};border:${border};border-radius:8px;padding:0.3rem 0.5rem;font-size:0.7rem;cursor:pointer;min-width:36px;text-align:center;font-family:inherit;line-height:1.2;">
-      <div style="font-weight:700">${d}</div>
-      <div style="opacity:0.8;font-size:0.6rem">${DOW_SHORT[dow]}</div>
-    </button>`;
-  }
-  pickerHtml += `</div>`;
 
   // My shift for this day
   const myShiftVal = myDays[displayDay] || 'off';
@@ -153,7 +109,7 @@ function renderNextShiftComposition(selectedDay) {
 
   const body = `
     <div style="padding:0 0.8rem 1rem;">
-      <div style="font-size:0.7rem;color:rgba(255,255,255,0.4);padding:0.4rem 0 0.6rem;">${DOW_FULL2[dow]}, ${displayDay} ${month}</div>
+      <div style="font-size:0.7rem;color:rgba(255,255,255,0.4);padding:0.4rem 0 0.6rem;">${DOW_FULL2[dow]}, ${displayDay} ${MONTHS_RU_GEN[monthIdx]}</div>
       ${myBlock}
       <div class="s-label" style="font-size:0.72rem;font-weight:700;color:rgba(255,255,255,0.7);margin-bottom:0.5rem;">Состав смены</div>
       ${(() => {
@@ -161,7 +117,7 @@ function renderNextShiftComposition(selectedDay) {
           const managersOnShift = state.MANAGERS.filter(m => {
             const mDays = (state._swapSchedManagerData[m.id] || {}).days || {};
             const v = mDays[String(displayDay)];
-            return v && v !== 'В';
+            return isWork(v);
           }).map(m => {
             const mDays = (state._swapSchedManagerData[m.id] || {}).days || {};
             const mZones = (state._swapSchedManagerData[m.id] || {}).zones || {};
@@ -176,5 +132,6 @@ function renderNextShiftComposition(selectedDay) {
       ${(!waiters.length && !runners.length) ? '<div style="color:rgba(255,255,255,0.3);font-size:0.8rem;padding:0.5rem 0">Нет данных по смене</div>' : ''}
     </div>`;
 
-  el.innerHTML = pickerHtml + body;
+  el.innerHTML = body;
+  el.prepend(picker);
 }

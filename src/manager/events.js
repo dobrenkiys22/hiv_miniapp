@@ -1,3 +1,4 @@
+import { setupParticipants } from '../modules/events/participants.js';
 import { fmtEvDate } from '../modules/events/data.js';
 import { showEventDetails, TYPE_STYLE } from '../modules/events/index.js';
 import { db } from '../services/firebase.js';
@@ -5,6 +6,7 @@ import { state } from '../core/state.js';
 export { addManagerEvent, renderMgrEventsTab, renderMgrMiniEvents };
 
 export function setupEvents(){
+  setupParticipants(document.getElementById('tab-mgr-events'),id=>db.participants(id));
   const form=document.getElementById('mgr-event-form');
   const {mode,sheetUrl,sortKey}=form.elements;
   sortKey.min=new Date(Date.now()+10800000).toISOString().slice(0,10);

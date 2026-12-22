@@ -1,3 +1,4 @@
+import { resetParticipants } from '../modules/events/participants.js';
 import { loadWishesTab } from '../modules/wishes/index.js';
 import { renderMgrFullTable } from './table.js';
 import { renderMgrComposeSub, renderMgrCompose } from './team.js';
@@ -5,6 +6,7 @@ export { switchMgrTab, switchMgrSub };
 
 // ── MANAGER TAB SWITCHING ──
 function switchMgrTab(name, btn) {
+  resetParticipants(document.getElementById('tab-mgr-events'));
   document.querySelectorAll('#manager-app-screen .tab-content').forEach(t => t.style.display = 'none');
   const target = document.getElementById(name === 'wishes' ? 'tab-wishes' : 'tab-mgr-' + name);
   if (target) target.style.display = 'block';

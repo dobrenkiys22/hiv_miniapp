@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="./src/styles/login.css">
 <link rel="stylesheet" href="./src/modules/aji/aji.css">
 <link rel="stylesheet" href="./src/manager/tools.css">
+<link rel="stylesheet" href="./src/modules/events/participants.css">
 </head>
 <body>
 
@@ -193,10 +194,8 @@
           <div class="s-label" id="full-table-title">Весь зал</div>
         </div>
         <div class="full-table-wrap">
-          <div class="full-table-half-label" id="full-table-label-a">1–15</div>
+          <div class="hall-nav" id="full-table-label-a"></div>
           <table class="full-table" id="full-table-a"></table>
-          <div class="full-table-half-label" id="full-table-label-b">16–31</div>
-          <table class="full-table" id="full-table-b"></table>
         </div>
       </div>
 
@@ -441,10 +440,8 @@
         <div class="s-label" id="mgr-full-table-title">Весь зал</div>
       </div>
       <div class="full-table-wrap">
-        <div class="full-table-half-label" id="mgr-full-table-label-a">1–15</div>
+        <div class="hall-nav" id="mgr-full-table-label-a"></div>
         <table class="full-table" id="mgr-full-table-a"></table>
-        <div class="full-table-half-label" id="mgr-full-table-label-b">16–31</div>
-        <table class="full-table" id="mgr-full-table-b"></table>
       </div>
     </div>
   </div>
@@ -481,6 +478,11 @@
   <!-- EVENTS TAB -->
   <div class="tab-content" id="tab-mgr-events" style="display:none;">
     <div class="greeting-block"><div class="greeting-line">События</div></div>
+      <div class="event-switch" role="group" aria-label="Разделы событий">
+        <button type="button" aria-pressed="true">События</button>
+        <button type="button" aria-pressed="false">Записались</button>
+      </div>
+      <div class="event-main">
     <div class="section">
       <details class="card" id="mgr-create">
         <summary>Создать событие</summary>
@@ -505,6 +507,8 @@
       <div class="s-label">Ближайшие события</div>
       <div id="mgr-events-list"></div>
     </div>
+      </div>
+      <div class="event-participants" hidden></div>
   </div>
 
   <!-- TAB BAR -->

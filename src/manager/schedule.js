@@ -1,8 +1,8 @@
 import { DOW } from '../modules/schedule/table.js';
 import { db } from '../services/firebase.js';
-import { MONTHS_RU, scheduleToday } from '../utils/months.js';
+import { MONTHS_RU, MONTHS_RU_GEN, DAYS_RU, scheduleToday } from '../utils/months.js';
 import { state } from '../core/state.js';
-import { renderMyStripFirebase } from '../modules/schedule/personal.js';
+import { managerShift, isWork } from '../modules/schedule/composition.js';
 export { loadMgrSchedule };
 
 // ── MANAGER SCHEDULE ──
@@ -29,41 +29,52 @@ async function loadMgrSchedule() {
     state._swapSchedCells = data.cells || {};
     state._swapSchedManagerData = data.managers || {};
     state._swapSchedMeta = { year, monthIdx, periodStart, periodEnd, month };
-    const monthEnd = new Date(year,monthIdx+1,0).getDate();
-    const mgrData = (state._swapSchedManagerData)[state.currentManager.id];
-    if (!mgrData) {
-      if (cont) cont.innerHTML = '<div class="card" style="padding:1rem;color:rgba(255,255,255,0.4);text-align:center;">График не составлен</div>';
-      noSched(); return;
-    }
-    const days  = mgrData.days  || {};
-    const zones = mgrData.zones || {};
-    if (cont) {
-      cont.innerHTML = `<div class="section"><div class="s-label">${month} ${year} (1–${monthEnd})</div><div id="mgr-strip" class="day-grid"></div></div>`;
-      const dowFn = (d) => { const dt = new Date(year, monthIdx, d); return dt.getDay(); };
-      renderMyStripFirebase('mgr-strip', days, zones, dowFn, 1, monthEnd, year, monthIdx);
-      if (db.upcomingManager) {
-        const {month:next,row} = db.upcomingManager;
-        const idx = MONTHS_RU[next.month];
-        cont.insertAdjacentHTML('beforeend', `<div class="section"><div class="s-label">${next.month} ${next.year} (1–${next.periodEnd})</div><div id="mgr-next-strip" class="day-grid"></div></div>`);
-        renderMyStripFirebase('mgr-next-strip',row.days,row.zones,d=>new Date(next.year,idx,d).getDay(),1,next.periodEnd,next.year,idx);
+    const months = [{ month:cfg, row:data.managers?.[state.currentManager.id] }];
+    if (db.upcomingManager) months.push(db.upcomingManager);
+    cont?.replaceChildren();
+    let upcoming = null;
+    for (const {month:period, row} of months) {
+      const idx = MONTHS_RU[period.month.toLowerCase()];
+      const today = scheduleToday(period.year, idx);
+      const end = new Date(period.year, idx + 1, 0).getDate();
+      const section = document.createElement('div');
+      section.className = 'section';
+      const title = document.createElement('div');
+      title.className = 's-label';
+      title.textContent = period.month + ' ' + period.year;
+      const list = document.createElement('div');
+      list.id = period === cfg ? 'mgr-strip' : 'mgr-next-strip';
+      list.className = 'mgr-work-list';
+      for (let d = 1; d <= end; d++) {
+        const value = row?.days?.[d];
+        if (!isWork(value)) continue;
+        const shift = managerShift(value);
+        const weekday = new Date(period.year, idx, d).getDay();
+        const zone = row.zones?.[d];
+        if (!upcoming && d >= today) upcoming = { shift, zone, date:DOW[weekday] + ', ' + d + ' ' + MONTHS_RU_GEN[idx] };
+        const item = document.createElement('div');
+        item.className = 'mgr-work' + (d === today ? ' today' : d < today ? ' past' : '');
+        item.innerHTML = '<b></b><span></span><strong></strong>';
+        item.firstChild.textContent = d;
+        item.children[1].textContent = DAYS_RU[weekday] + (d === today ? ' · сегодня' : '');
+        if (zone) {
+          const note = document.createElement('small');
+          note.textContent = zone;
+          item.children[1].append(note);
+        }
+        item.lastChild.textContent = shift;
+        list.append(item);
       }
+      if (!list.childElementCount) list.textContent = row ? 'Смен нет' : 'График не составлен';
+      section.append(title, list);
+      cont?.append(section);
     }
     if (nextShiftCont) {
-      const today = scheduleToday(year, monthIdx);
-      let nextDay = null;
-      for (let d = Math.max(today, 1); d <= monthEnd; d++) {
-        if (days[String(d)] && days[String(d)] !== 'off') { nextDay = d; break; }
-      }
-      if (nextDay) {
-        const shift = days[String(nextDay)];
-        const zone  = zones[String(nextDay)] || '';
-        const dt    = new Date(year, monthIdx, nextDay);
-        const dow   = DOW[dt.getDay()];
-        const zoneBadge = zone ? `<span style="font-size:0.72rem;padding:0.2rem 0.5rem;border-radius:6px;background:rgba(245,168,62,0.2);color:#f5a83e;margin-left:0.5rem;">${zone}</span>` : '';
-        nextShiftCont.innerHTML = `<div class="shift-card"><div class="sc-label">${dow}, ${nextDay} ${month}</div><div class="sc-shift">${shift}${zoneBadge}</div></div>`;
-      } else {
-        nextShiftCont.innerHTML = `<div class="shift-card"><div class="sc-label" style="color:rgba(255,255,255,0.4);">Смен нет</div></div>`;
-      }
+      if (!upcoming && !months.some(m => m.row)) return noSched();
+      nextShiftCont.innerHTML = '<div class="shift-card"><div class="sc-label"></div><div class="sc-shift"></div></div>';
+      nextShiftCont.querySelector('.sc-label').textContent = upcoming?.date || 'Смен нет';
+      if (upcoming) nextShiftCont.querySelector('.sc-shift').textContent =
+        [upcoming.shift, upcoming.zone].filter(Boolean).join(' · ');
     }
   } catch(e) { console.warn('[HiV] loadMgrSchedule error:', e.message); noSched(); }
 }

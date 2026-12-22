@@ -41,65 +41,6 @@
 .day-card.vac    { background: rgba(0,160,160,0.35); border-color: rgba(0,200,200,0.3); }
 .day-card.vac .dc-shift { color: rgba(180,255,255,0.9); font-size: 0.44rem; text-transform: uppercase; letter-spacing: 0.07em; }
 
-/* Full table — no horizontal scroll, split into two halves */
-.full-table-wrap { padding: 0 0 0.5rem; margin-top: 0.2rem; }
-.full-table-half-label {
-  font-size: 0.52rem; font-weight: 700; color: rgba(255,255,255,0.25);
-  text-transform: uppercase; letter-spacing: 0.08em;
-  padding: 0.6rem 1rem 0.2rem;
-}
-.full-table { border-collapse: separate; border-spacing: 0; font-size: 0.56rem; white-space: nowrap; table-layout: fixed; width: 100%; }
-.full-table th, .full-table td { padding: 0; }
-.ft-name-col {
-  position: sticky; left: 0; z-index: 2;
-  background: #0d0d0d; padding: 0.3rem 0.5rem 0.3rem 1rem;
-  font-weight: 600; color: rgba(255,255,255,0.7);
-  border-right: 1px solid rgba(255,255,255,0.08);
-  border-bottom: 1px solid rgba(255,255,255,0.04);
-  font-size: 0.62rem; max-width: 80px; overflow: hidden; text-overflow: ellipsis;
-}
-.ft-head-name {
-  position: sticky; left: 0; top: 0; z-index: 5;
-  background: #1a1a2a; padding: 0.3rem 0.5rem 0.3rem 1rem;
-  border-right: 1px solid rgba(255,255,255,0.08);
-  border-bottom: 2px solid rgba(255,255,255,0.12);
-  font-size: 0.6rem; color: rgba(255,255,255,0.4); font-weight: 600;
-}
-.ft-head-day {
-  position: sticky; top: 0; z-index: 4;
-  background: #1a1a2a; padding: 0.3rem 0.2rem;
-  border-bottom: 2px solid rgba(255,255,255,0.12);
-  text-align: center; color: rgba(255,255,255,0.4); font-weight: 600;
-  min-width: 28px;
-}
-.ft-head-day.wknd { color: rgba(233,69,96,0.7); }
-.ft-cell {
-  text-align: center; padding: 0.22rem 0.15rem;
-  border-bottom: 1px solid rgba(255,255,255,0.04);
-  font-weight: 700; color: rgba(255,255,255,0.85); min-width: 28px;
-}
-.ft-cell           { color: rgba(255,255,255,0.7); }
-/* Zone cells — background tint; shift text stays white, zone label gets color */
-.ft-cell.ft-z-bar    { background: rgba(76,175,125,0.14) !important; }
-.ft-cell.ft-z-lift   { background: rgba(138,180,248,0.14) !important; }
-.ft-cell.ft-z-pechka { background: rgba(245,168,62,0.14) !important; }
-.ft-cell.ft-z-mangal { background: rgba(245,64,41,0.14) !important; }
-.ft-cell.ft-off      { color: rgba(255,255,255,0.13); }
-.ft-shift { display: block; color: rgba(255,255,255,0.85); }
-.ft-zone  { display: block; font-size: 0.42rem; margin-top: 1px; opacity: 0.9; }
-.ft-cell.ft-z-bar    .ft-zone { color: #4caf7d; }
-.ft-cell.ft-z-lift   .ft-zone { color: #8ab4f8; }
-.ft-cell.ft-z-pechka .ft-zone { color: #f5a83e; }
-.ft-cell.ft-z-mangal .ft-zone { color: #F54029; }
-.ft-row:nth-child(even) .ft-name-col,
-.ft-row:nth-child(even) .ft-cell { background: rgba(255,255,255,0.015); }
-.ft-row-me .ft-name-col { color: #F54029; font-weight: 800; }
-.ft-row-me .ft-cell { background: rgba(233,69,96,0.06) !important; }
-.ft-group-header {
-  font-size: 0.48rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
-  color: rgba(255,255,255,0.25); background: rgba(255,255,255,0.03);
-  padding: 0.28rem 1rem; border-top: 1px solid rgba(255,255,255,0.06);
-}
 /* ── NEXT SHIFT COMPOSITION TAB ── */
 .nsc-date { font-size: 0.7rem; color: rgba(255,255,255,0.35); margin-top: 0.15rem; }
 .nsc-role-header {
@@ -123,3 +64,41 @@
   border-top: 1px solid rgba(255,255,255,0.06);
   font-size: 0.65rem; color: rgba(255,255,255,0.3);
 }
+
+
+
+.mgr-work-list { color:#f2f2f7; border:1px solid #2d2d35; border-radius:17px; padding:0 12px; background:#19191f; }
+.mgr-work-list:not(:has(.mgr-work)) { padding:14px; color:#bbb; }
+.mgr-work { display:flex; gap:12px; align-items:center; padding:10px 0; font-size:15px; }
+.mgr-work + .mgr-work { border-top:1px solid #ffffff10; }
+.mgr-work b { display:grid; place-items:center; width:36px; height:36px; border-radius:11px; background:#292932; font-size:19px; }
+.mgr-work.today b { background:#acf0c9; color:#123525; }
+.mgr-work.past { opacity:.65; }
+.mgr-work strong { margin-left:auto; background:#ebc37314; color:#ebc373; font-size:14px; padding:6px 10px; border-radius:9px; }
+.mgr-work small { display:block; color:#bdbdc9; }
+.composition-calendar { color:#f2f2f7; margin:12px 4%; }
+.composition-calendar > div:first-child { display:flex; justify-content:space-between; margin-bottom:8px; font-size:14px; text-transform:capitalize; }
+.composition-calendar > div:first-child span { color:#80e1ae; text-transform:none; }
+.composition-calendar .wish-day-cell { max-height:50px; color:#d5d5e0; }
+.composition-calendar .my-work { background:#174438; color:#94f5bf; border-color:#397e65; }
+.composition-calendar [aria-pressed=true] { box-shadow:inset 0 0 0 2px white; color:white; }
+.composition-calendar [aria-current=date] { text-decoration:underline; text-underline-offset:4px; }
+
+/* Недельный график зала */
+.full-table-wrap { padding:0 3% 12px; color:#f6f6fc; }
+.hall-nav { display:flex; align-items:center; justify-content:space-between; background:#202027; border-radius:12px; font-size:16px; }
+.hall-nav button { width:46px; height:42px; font-family:inherit; font-size:26px; background:none; color:inherit; border:0; cursor:pointer; }
+.hall-nav button:disabled { opacity:.22; cursor:default; }
+.full-table { width:100%; table-layout:fixed; border-spacing:0 3px; font-size:clamp(12px,3.55vw,15px); text-align:center; }
+.full-table th { color:#bdbdc9; padding:9px 0 0; font-size:13px; vertical-align:top; }
+.full-table th:first-child,.ft-row td:first-child { width:26%; text-align:left; padding-left:6px; }
+.full-table th b { display:block; font-size:16px; color:white; }
+.full-table .outside { opacity:.32; }
+.ft-group-header { color:#ebc373; letter-spacing:1.5px; font-size:12px; padding:12px 0 3px 6px; text-transform:uppercase; text-align:left; }
+.ft-row td { height:36px; background:#19191e; padding:2px 0; overflow-wrap:anywhere; line-height:1.05; }
+.ft-row td:first-child { border-radius:8px 0 0 8px; font-size:clamp(13px,3.9vw,16px); }
+.ft-row td:last-child { border-radius:0 8px 8px 0; }
+.ft-row-me td { background:#371b1b; color:#ff675b; }
+.ft-row-me td:first-child { box-shadow:inset 3px 0 #f54029; }
+.ft-row .ft-off { color:#747481; }
+.ft-row small { display:block; font-size:clamp(9px,2.6vw,11px); margin-top:2px; }
