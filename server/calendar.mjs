@@ -1,3 +1,5 @@
+import {notify} from './notify.mjs';
+import {attending,eventLine} from './messages.mjs';
 import {participants} from './participants.mjs';
 import {ownerReport} from './responses.mjs';
 import {announcement,linkRegistration,sheetLink,readSheet} from './registration.mjs';
@@ -145,7 +147,17 @@ export function calendarService(store,config,clock=Date.now,sheets,authorize){
       if(/^tg-[a-f0-9]{24}$/.test(id)&&['delete','past'].includes(action)){
         return update((c,s)=>{
           if(!c.events[id])return false;
-          if(action==='delete'){delete c.events[id];if(s.responses)delete s.responses[id];}
+          if(action==='delete'){
+            const e=c.events[id],now=clock();
+            const start=Date.parse(e.sortKey+'T'+(e.time||'23:59')+':00+03:00');
+            if(!e.past && start>now){
+              const ids=Object.keys(s.responses?.[id]||{}).filter(person=>attending(s,id,person));
+              if(ids.length)notify(s,ids,'📣 Событие отменено\n\n'+e.title+'\n'+eventLine(e)+
+                '\n\nВстреча не состоится. Снимать запись не нужно, мы уже всё обновили ❤️',now,null,'cancelled');
+            }
+            delete c.events[id];
+            if(s.responses)delete s.responses[id];
+          }
           else c.events[id].past=!!past;
           return true;
         });

@@ -113,7 +113,7 @@ async function toggleEventPast(id, past) {
 }
 
 async function deleteEvent(id) {
-  if (!confirm('Удалить событие?')) return;
+  if (!confirm('Удалить событие? Если оно ещё не началось, записавшиеся в HiV получат уведомление об отмене.')) return;
   try {
     await changeCalendar({action:'delete',id});
     renderAdminEvents();

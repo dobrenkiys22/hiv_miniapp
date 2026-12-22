@@ -77,6 +77,7 @@ async function publishNextPeriod() {
     await state.db.collection('config').doc('main').update({
       nextPeriod: { month, year, periodStart, periodEnd, published: true }
     });
+    void changeCalendar({action:'checkNotices'}).catch(()=>{});
     document.getElementById('np-status').textContent = `✅ Опубликовано: ${month} ${year} (${periodStart}–${periodEnd})`;
   } catch(e) {
     document.getElementById('np-status').textContent = '❌ Ошибка: ' + e.message;

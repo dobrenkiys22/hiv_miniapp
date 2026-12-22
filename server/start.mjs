@@ -23,7 +23,7 @@ if(token && service){
     const admin=calendar.admin,receive=calendar.receive;
     calendar.admin=async command=>{
       const result=await admin(command);
-      if(result&&['create','checkNotices'].includes(command.action))void check();
+      if(result&&['create','delete','checkNotices'].includes(command.action))void check();
       return result;
     };
     calendar.receive=async update=>{
@@ -49,5 +49,5 @@ if(token && service){
   };
   await refresh();
   setInterval(refresh,300000).unref();
-  setInterval(()=>{if(ready&&new Date().getUTCHours()===15)void check();},60000).unref();
+  setInterval(()=>{if(ready&&[7,15].includes(new Date().getUTCHours()))void check();},60000).unref();
 }

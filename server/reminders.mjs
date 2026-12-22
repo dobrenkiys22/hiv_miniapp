@@ -1,3 +1,4 @@
+import {range,dateLabel,eventLine,attending} from './messages.mjs';
 import {managerMonth} from './manager-month.mjs';
 import {period} from './workspace.mjs';
 import {taskId} from './task-id.mjs';
@@ -11,7 +12,7 @@ function shiftMessage(person,iso,rawShift,zone){
   const day=new Date(iso);
   const date=day.toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'})+', '+
     day.toLocaleDateString('ru-RU',{weekday:'long',timeZone:'UTC'});
-  const label=shift==='У'?'☀️ Утренняя смена':shift==='Д12'?'🌤 Дневная смена · Д12':
+  const label=shift==='Х'?'🕒 Весь день':shift==='У'?'☀️ Утренняя смена':shift==='Д12'?'🌤 Дневная смена · Д12':
     /^В(15|16|18)?$/.test(shift)?'🌙 Вечерняя смена'+(shift==='В'?'':' · '+shift):'🕒 Смена · '+shift;
   const place=String(zone||'').trim()||inlineZone?.trim();
   return [
@@ -38,23 +39,76 @@ export async function plan(store,s,now){
   const roster=s.roster.filter(a=>a.work&&a.active);
   const audience=roster.filter(a=>Object.values(s.links).some(l=>l.id===a.id&&l.chatId));
   const events=Object.values(s.calendar?.events||{}).filter(e=>!e.past&&(e.endKey||e.sortKey)>=today);
-  const open=Date.parse(cfg.wishDeadline+'+03:00')>now?period(cfg).key:'';
+  const cutoff=Date.parse(cfg.wishDeadline+'+03:00');
+  const open=cutoff>now?period(cfg).key:'';
+  const deadline=open?dateLabel(cfg.wishDeadline)+' в '+cfg.wishDeadline.slice(11,16)+' МСК':'';
+  let publication=null;
+  if(cfg.nextPeriod?.published){
+    try { publication=period(cfg.nextPeriod); }
+    catch { console.warn('Invalid next schedule period'); }
+  }
+  const published=publication?.key||'';
+  const birthdayTime=new Date(now+10800000).getUTCHours()>=10;
   const next={events:events.map(e=>e.id).sort(),open,evening:old?.evening||''};
+  next.published=published;
+  next.wishReminder=old?.wishReminder||'';
+  next.birthdayDay=old?.birthdayDay||'';
+  next.deadline=open?cfg.wishDeadline:'';
+  // Don't backfill a deadline that was already less than a day away at rollout.
+  if(old?.deadline===undefined && open && cutoff-now<=day)next.wishReminder=open+'|'+cfg.wishDeadline;
   // First run only establishes the baseline. Do not announce historical events.
   if(!old&&evening)next.evening=today;
   if(old){
     const fresh=events.filter(e=>!old.events.includes(e.id));
-    if(fresh.length)notify(s,audience.map(a=>a.id),'🎉 Новые события в HiV\n'+fresh.slice(0,5).map(e=>
-      shortDate(e.sortKey)+(e.time?' · '+e.time:'')+' · '+e.title).join('\n')+
-      (fresh.length>5?'\nЕщё '+(fresh.length-5)+' в календаре.':''),now,null,'events');
+    if(fresh.length)notify(s,audience.map(a=>a.id),(fresh.length===1?'🎉 Новое событие в HiV!':'🎉 Новые события в HiV!')+'\n\n'+
+      fresh.slice(0,5).map(e=>e.title+'\n'+eventLine(e)).join('\n\n')+
+      (fresh.length>5?'\nЕщё '+(fresh.length-5)+' в календаре.':'')+'\n\nЗагляни в события, там все подробности ❤️',now,null,'events');
+    if(publication && old.published!==undefined && old.published!==published){
+      const schedule=(await store.getDoc('schedules/'+published))?.data;
+      // Keep the publication pending until the schedule is actually available.
+      if(!schedule?.cells||!Object.values(schedule.cells).some(row=>Object.values(row.days||{}).some(v=>v&&v!=='off'))){
+        next.published='';
+      }else{
+        const until=Date.parse(managerMonth(publication).iso+'-'+String(publication.periodEnd).padStart(2,'0')+'T00:00:00+03:00')+day;
+        if(until>now)notify(s,audience.filter(a=>a.role!=='manager').map(a=>a.id),
+          '📅 График готов и опубликован!\n\n🗓 '+range(publication)+'\n\nТвои смены уже доступны в приложении. Загляни в график и планируй свои выходные ❤️',now,null,'schedule',{published,until:Math.min(now+7*day,until)});
+      }
+    }
+    if(birthdayTime && next.birthdayDay!==today){
+      next.birthdayDay=today;
+      const date=shortDate(today).slice(0,5);
+      const birthdays=Object.entries(s.calendar?.birthdays||{}).filter(([id,b])=>
+        b.date===date && b.name && !work.revoked?.includes(id) && !s.roster.some(a=>a.id===id&&!a.active));
+      const until=Date.parse(moscowDay(now+day)+'T00:00:00+03:00');
+      for(const person of audience){
+        const own=birthdays.find(([id])=>id===person.id);
+        if(own)notify(s,[person.id],'🎂 '+own[1].name+', с днём рождения!\n\nПусть за столом всегда собираются любимые люди, а в графике находится время на мечты. Рады, что ты с нами!\n\nОбнимаем, твоя команда HiV ❤️',now,null,'congratulations',{until});
+        const names=birthdays.filter(([id])=>id!==person.id).map(([,b])=>b.name);
+        if(names.length)notify(s,[person.id],'🎈 Сегодня '+names.join(', ')+(names.length===1?' отмечает':' отмечают')+
+          ' день рождения!\n\nДавай поздравим '+(names.length===1?'вместе':'именинников')+'! Пара тёплых слов сделает этот день ещё приятнее ❤️',now,null,'birthday',{until});
+      }
+    }
+    const reminderKey=open+'|'+cfg.wishDeadline;
+    if(open && cutoff-now<=day && next.wishReminder!==reminderKey){
+      next.wishReminder=reminderKey;
+      // A newly opened short window already has its own announcement.
+      if(old.open===open && (old.deadline===cfg.wishDeadline || Date.parse(old.deadline+'+03:00')-now>day)){
+        for(const a of audience){
+          const target=a.role==='manager'?managerMonth(cfg):cfg;
+          const wishPath='wishes/'+(a.role==='manager'?target.key:open)+'_'+a.id;
+          notify(s,[a.id],'⏰ Ещё можно выбрать выходные!\n\n📅 '+range(target)+'\nСбор пожеланий закончится '+deadline+
+            '.\n\nЕсли есть важные даты, отметь их в HiV и подтверди пожелания ❤️',now,null,'wishReminder',{wishPath,until:cutoff,reminderKey});
+        }
+      }
+    }
     if(old.open!==open){
       for(const manager of [false,true]){
         const recipients=audience.filter(a=>(a.role==='manager')===manager);
         if(!recipients.length)continue;
-        const range=manager?managerMonth(cfg):cfg;
-        const label=open?'📝 Открыт сбор пожеланий на '+cfg.month+' · '+range.periodStart+'–'+range.periodEnd+
-          '. До '+shortDate(cfg.wishDeadline.slice(0,10))+' в '+cfg.wishDeadline.slice(11,16)+' МСК.':'✅ Сбор пожеланий закрыт.';
-        notify(s,recipients.map(a=>a.id),label,now,null,open?'wishes':'wishesClosed');
+        const target=manager?managerMonth(cfg):cfg;
+        const label=open?'📝 Выбираем выходные!\n\n📅 '+range(target)+'\n⏰ Ждём пожелания до '+deadline+
+          '.\n\nОтметь важные даты и подтверди свой выбор в HiV ❤️':'✅ Сбор пожеланий закрыт\n\nСпасибо за ответы! Теперь команда составляет график. Как только он будет готов, загляни в HiV ❤️';
+        notify(s,recipients.map(a=>a.id),label,now,null,open?'wishes':'wishesClosed',open?{until:cutoff}:{});
       }
     }
     if(evening&&next.evening!==today){
@@ -66,6 +120,11 @@ export async function plan(store,s,now){
       const staff=await store.staff();
       const d=Number(tomorrow.slice(-2));
       const until=Date.parse(tomorrow+'T00:00:00+03:00');
+      for(const event of events.filter(e=>e.sortKey===tomorrow)){
+        const ids=audience.filter(a=>attending(s,event.id,a.id)).map(a=>a.id);
+        if(ids.length)notify(s,ids,'🎟 Завтра встречаемся!\n\n'+event.title+'\n'+eventLine(event)+
+          '\n\nТы в списке участников. До встречи ❤️',now,null,'eventReminder',{eventId:event.id,until});
+      }
       for(const person of audience){
         const id=person.id,manager=person.role==='manager';
         if(!manager&&!staff[id])continue;
@@ -78,7 +137,7 @@ export async function plan(store,s,now){
         if(manager)continue;
         for(const t of staff[id].tasks||[]){
           if(t.doneAt||['pending','done'].includes(t.status)||![tomorrow,week].includes(t.deadline))continue;
-          notify(s,[id],(t.deadline===tomorrow?'🔔 Завтра дедлайн':'⏳ До дедлайна 7 дней')+' · '+shortDate(t.deadline)+'\n'+t.title,now,null,'reminder');
+          notify(s,[id],(t.deadline===tomorrow?'🔔 Завтра дедлайн':'⏳ До дедлайна 7 дней')+'\n\n'+t.title+'\n📅 '+dateLabel(t.deadline)+'\n\nКогда всё будет готово, отправь задачу на проверку 🙌',now,null,'reminder');
           Object.assign(work.notices.at(-1),{taskId:taskId(t),until});
         }
       }

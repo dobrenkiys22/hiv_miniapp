@@ -1,3 +1,4 @@
+import {when,shiftLabel} from './messages.mjs';
 import {managerMonth,months} from './manager-month.mjs';
 import {changeTask,taskView} from './tasks.mjs';
 import {dutyManagers,publishEvent} from './manager.mjs';
@@ -134,7 +135,9 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
       s.work.notices=(s.work.notices||[]).filter(n=>n.requestId!==r.id);
       for(const id of ids){
         const after=raw[id]?.days?.[d];
-        notify(s,[id],(approved?'✅ Замена согласована':'❌ Замена отклонена')+'\n'+d+' · '+cfg.month+' · '+(approved?'Менеджер подтвердил замену. Теперь у тебя '+(!after||after==='off'?'выходной':after)+'.':'Менеджер отклонил замену. График без изменений.'),now);
+        notify(s,[id],approved
+          ? '✅ Замена согласована!\n\nМенеджер подтвердил замену на '+when(cfg,d)+'.\nТеперь у тебя '+shiftLabel(after||'off')+'.\n\nСпасибо за взаимовыручку ❤️'
+          : '❌ Замена отклонена\n\nМенеджер не согласовал замену на '+when(cfg,d)+'. Твой график остаётся прежним.',now);
       }
     }
   }else if(cmd.action==='wish'){
@@ -172,7 +175,10 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
     requests.push(r);
     s.work={...s.work,requests};
     const recipients=people.filter(p=>eligible(r,p.id)).map(p=>p.id);
-    notify(s,recipients,'🔄 '+me.name+(other?' предлагает обмен':' отдаёт смену')+' · '+d+' '+cfg.month+' · '+r.fromShift+'.',now,r.id,'offer');
+    notify(s,recipients,(other?'🔄 Предложение обменяться сменами':'🙌 Можно взять смену')+
+      '\n\n'+me.name+(other?' предлагает обмен на ':' отдаёт смену на ')+when(cfg,d)+'.\n'+
+      (other?'Твоя смена — '+r.toShift+' → '+r.fromShift:'🕒 '+shiftLabel(r.fromShift))+
+      '\n\nЕсли тебе удобно, открой график и ответь на предложение.',now,r.id,'offer');
   }else if(['accepted','declined'].includes(cmd.action)){
     const r=requests.find(r=>r.id===cmd.id&&r.status==='pending'&&eligible(r,self)&&!r.declined?.includes(self));
     if(!r)return conflict;
@@ -183,12 +189,15 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
       s.work.notices=(s.work.notices||[]).filter(n=>n.requestId!==r.id);
       Object.assign(r,{status:'review',toEmployeeId:self,toEmployeeName:me.name,toShift:shift(self,r.day)});
       delete r.declined;
-      notify(s,ids,'🔄 Согласуй замену\n'+r.day+' · '+cfg.month+' · '+r.fromEmployeeName+' ('+r.fromShift+') и '+me.name+
-        ' ('+(r.type==='give'?'выходной':r.toShift)+'). Согласуй замену на главной странице HiV.',now,r.id);
+      notify(s,ids,'🔄 Нужна твоя помощь с заменой\n\n📅 '+when(cfg,r.day)+'\n'+r.fromEmployeeName+' ('+r.fromShift+') и '+me.name+
+        ' ('+(r.type==='give'?'выходной':r.toShift)+') договорились о замене.\n\nПроверь заявку в HiV.',now,r.id);
+      notify(s,[r.fromEmployeeId],'🤝 Есть согласие на '+(r.type==='give'?'замену':'обмен')+'!\n\n'+me.name+
+        (r.type==='give'?' берёт твою смену на ':' подтверждает обмен на ')+when(cfg,r.day)+
+        '.\n\nОсталось дождаться решения менеджера. Пока график без изменений.',now,r.id,'waiting');
     }else if(r.type==='swap'){
       s.work.requests=requests.filter(x=>x!==r);
       s.work.notices=(s.work.notices||[]).filter(n=>n.requestId!==r.id);
-      notify(s,[r.fromEmployeeId],'❌ '+me.name+' отклонил(а) обмен на '+r.day+' '+cfg.month+'.',now);
+      notify(s,[r.fromEmployeeId],'💬 Обмен не получился\n\n'+me.name+' не сможет поменяться сменами '+when(cfg,r.day)+'.\n\nМожешь предложить обмен кому-то ещё ❤️',now);
     }
     else (r.declined??=[]).push(self);
   }else return conflict;

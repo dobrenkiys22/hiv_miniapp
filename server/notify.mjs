@@ -1,28 +1,35 @@
+import {attending} from './messages.mjs';
 import {managerMonth} from './manager-month.mjs';
 import { taskId } from './task-id.mjs';
 import {randomUUID} from 'node:crypto';
 
 // Written with the decision. A failed Telegram delivery must never roll back a shift.
-export function notify(s,ids,text,now,requestId,kind){
+export function notify(s,ids,text,now,requestId,kind,details={}){
   const work=s.work??={};
   work.notices=(work.notices||[]).filter(n=>n.until>now&&!(n.kind&&n.sent));
   for(const id of new Set(ids)){
     if(kind==='offer'&&!Object.values(s.links).some(l=>l.id===id&&l.chatId))continue;
-    work.notices.push({...(kind?{kind}:{}),key:randomUUID(),id,text,until:now+7*86400000,...(requestId?{requestId}:{})});
+    work.notices.push({personal:!['shift','birthday','congratulations'].includes(kind),...(kind?{kind}:{}),key:randomUUID(),id,text,until:now+7*86400000,...details,...(requestId?{requestId}:{})});
   }
 }
 
-function telegramMessage(n,chatId,manager){
+function telegramMessage(n,chatId,person){
+  const manager=person.role==='manager';
   const tab=n.kind==='task'||n.kind==='reminder'?'tasks':
-    n.kind==='events'?'events':n.kind==='wishes'?'wishes':
+    ['events','eventReminder','cancelled'].includes(n.kind)?'events':['wishes','wishReminder'].includes(n.kind)?'wishes':
     manager&&n.requestId?'home':'sched';
   const labels={tasks:'Открыть задачи',events:'Открыть события',wishes:'Открыть пожелания',home:'Открыть заявки',sched:'Открыть график'};
   const url='https://dobrenkiys22.github.io/hiv_miniapp/?tab='+tab;
   // Telegram counts entity offsets in UTF-16, just like JS. User text stays literal.
-  const heading=n.kind==='shift'&&n.text.includes('📅 Завтра')?n.text.indexOf('📅 Завтра'):0;
-  const length=n.text.slice(heading).split('\n',1)[0].length;
-  return {chat_id:chatId,text:n.text,entities:[{type:'bold',offset:heading,length}],
-    reply_markup:{inline_keyboard:[[{text:labels[tab],web_app:{url}}]]}};
+  const birthday=['birthday','congratulations'].includes(n.kind);
+  const name=person.name?.trim();
+  const greeting=n.personal&&name?'👋 Привет, '+name+'!\n\n':'';
+  const text=greeting+n.text;
+  const offset=n.kind==='shift'&&text.includes('📅 Завтра')?text.indexOf('📅 Завтра'):greeting.length;
+  const length=text.slice(offset).split('\n',1)[0].length;
+  const message={chat_id:chatId,text,entities:[{type:'bold',offset,length}]};
+  if(!birthday)message.reply_markup={inline_keyboard:[[{text:labels[tab],web_app:{url}}]]};
+  return message;
 }
 
 export function delivery(store,token,request=fetch,clock=Date.now){
@@ -39,6 +46,21 @@ export function delivery(store,token,request=fetch,clock=Date.now){
       const link=Object.values(s.links).find(l=>l.id===n.id);
       const person=s.roster.find(a=>a.id===n.id&&a.work&&a.active);
       if(!Number.isSafeInteger(link?.chatId)||!person)continue;
+      if(n.kind==='eventReminder' && (!attending(s,n.eventId,n.id)||!s.calendar?.events?.[n.eventId]||s.calendar.events[n.eventId].past)){
+        results.set(n.key,true);continue;
+      }
+      if(n.kind==='schedule' && n.published!==s.work.timeline?.published){
+        results.set(n.key,true);continue;
+      }
+      if(n.kind==='wishReminder'){
+        try {
+          const timeline=s.work.timeline;
+          if(!timeline?.open||timeline.open+'|'+timeline.deadline!==n.reminderKey||
+              (await store.getDoc(n.wishPath))?.data?.employeeId===n.id){
+            results.set(n.key,true);continue;
+          }
+        } catch { results.set(n.key,false);continue; }
+      }
       if(n.kind==='reminder'){
         const person=await store.getDoc('employees/'+n.id);
         const t=person?.data.tasks?.find(t=>taskId(t)===n.taskId);
@@ -47,6 +69,10 @@ export function delivery(store,token,request=fetch,clock=Date.now){
       if(n.kind==='offer'){
         const r=s.work.requests?.find(r=>r.id===n.requestId&&r.status==='pending');
         if(!r||r.declined?.includes(n.id))continue;
+      }else if(n.kind==='waiting'){
+        if(!s.work.requests?.some(r=>r.id===n.requestId&&r.status==='review'&&r.fromEmployeeId===n.id)){
+          results.set(n.key,true);continue;
+        }
       }else if(n.requestId){
         const r=s.work.requests.find(r=>r.id===n.requestId&&r.status==='review');
         if(!r)continue;
@@ -59,7 +85,7 @@ export function delivery(store,token,request=fetch,clock=Date.now){
       try{
         const res=await request('https://api.telegram.org/bot'+token+'/sendMessage',{
           method:'POST',redirect:'error',signal:AbortSignal.timeout(6000),
-          headers:{'Content-Type':'application/json'},body:JSON.stringify(telegramMessage(n,link.chatId,person.role==='manager'))});
+          headers:{'Content-Type':'application/json'},body:JSON.stringify(telegramMessage(n,link.chatId,person))});
         ok=res.ok && (await res.json()).ok===true;
       }catch{}
       results.set(n.key,ok);

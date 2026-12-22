@@ -122,10 +122,10 @@ test('Без дежурного обмен закрыт, при отказе г�
     return Response.json({ok:true});
   },()=>now);
   await flush();await flush();
-  assert.deepEqual(sent,[13,14]);
+  assert.deepEqual(sent,[13,14,11]);
   await act('n',{action:'reject',id});
   await flush();
-  assert.deepEqual(sent,[13,14,11,12]);
+  assert.deepEqual(sent,[13,14,11,11,12]);
   assert.deepEqual(schedule,before);
   assert.equal((await act('m',{action:'approve',id})).error,'conflict');
 });
@@ -375,4 +375,94 @@ test('Записались: статусы Google и имена из листа 
   assert.deepEqual(rows[0].unconfirmed,['С']);
   assert.deepEqual(await participants(s,'course',async()=>[{key:'x',name:'А.'},{name:'Д'},{name:'Б',declined:true}]),{participants:['А','Д']});
   assert.equal((await participants(s,'course',async()=>{throw Error('offline')})).error,'sheet');
+});
+
+test('Новый график после публикации, пожелания только не подавшим и правильные кнопки',async()=>{
+  const {store,s,docs}=fixture();
+  const cfg=docs['config/main'];
+  cfg.wishDeadline='2026-12-22T12:00';
+  const at=Date.UTC(2026,11,21,9);
+  s.links={a:{id:'a',chatId:10},b:{id:'b',chatId:11},m:{id:'m',chatId:12}};
+  await plan(store,s,at-1);
+  cfg.nextPeriod={month:'январь',year:2027,periodStart:1,periodEnd:15,published:true};
+  const schedule=docs['schedules/'+jan];
+  docs['schedules/'+jan]={cells:{}};
+  await plan(store,s,at-1);
+  assert.ok(!s.work.notices?.length);
+  docs['schedules/'+jan]=schedule;
+  await plan(store,s,at);
+  docs['wishes/'+jan+'_a']={employeeId:'a'};
+  docs['wishes/managers_2027-01_m']={employeeId:'m'};
+  const sent=[];
+  const send=delivery({...store,read:async()=>s,save:async()=>true},'mock',async(_,opts)=>{
+    sent.push(JSON.parse(opts.body));return Response.json({ok:true});
+  },()=>at);
+  await send();
+  schedule.cells.a.days[1]='У';
+  assert.equal(await plan(store,s,at+300000),false);
+  await send();
+  assert.deepEqual(sent.map(m=>m.chat_id),[10,11,11]);
+  assert.match(sent[0].text,/Привет, А!.*📅 График готов и опубликован!.*🗓 1–15 января.*планируй свои выходные ❤️/s);
+  assert.match(sent[2].text,/Ещё можно выбрать выходные.*22 декабря в 12:00 МСК/s);
+  assert.match(sent[2].reply_markup.inline_keyboard[0][0].web_app.url,/tab=wishes/);
+  assert.equal(sent[2].text.slice(sent[2].entities[0].offset).split('\n')[0],'⏰ Ещё можно выбрать выходные!');
+});
+
+test('Дни рождения в 10 МСК, включая менеджеров, без повторов и уведомления о себе',async()=>{
+  const {store,s}=fixture();
+  const at=Date.UTC(2026,11,21,7);
+  s.links={a:{id:'a',chatId:10},m:{id:'m',chatId:12}};
+  s.calendar={birthdays:{m:{name:'Мира',date:'21.12'}}};
+  await plan(store,s,at-1);
+  assert.ok(!s.work.notices);
+  await plan(store,s,at);
+  await plan(store,s,at+300000);
+  assert.deepEqual(s.work.notices.map(n=>[n.id,n.kind]),[['a','birthday'],['m','congratulations']]);
+  assert.match(s.work.notices[0].text,/Мира отмечает/);
+  assert.match(s.work.notices[1].text,/Мира, с днём рождения/);
+  assert.equal(s.work.notices[1].until,Date.UTC(2026,11,21,21));
+});
+
+test('Напоминание и отмена только для записанных, снятый ответ и архив не получают сообщения',async()=>{
+  const {store,s}=fixture();
+  const at=Date.UTC(2026,11,21,15);
+  const id='tg-'+'a'.repeat(24);
+  s.calendar={events:{[id]:{id,sortKey:'2026-12-22',time:'19:30',title:'Встреча'}}};
+  s.responses={[id]:{a:{status:'coming'},b:{status:'booked'},c:{status:'pending'},d:{status:'declined'}}};
+  s.links=Object.fromEntries(['a','b','c','d'].map((id,i)=>[id,{id,chatId:i+10}]));
+  await plan(store,s,at-1);
+  await plan(store,s,at);
+  assert.deepEqual(s.work.notices.map(n=>n.id),['a','b']);
+  delete s.responses[id].a;
+  s.calendar.events[id].sheetUrl='https://example.test/registration';
+  s.responses[id].c={status:'coming'};
+  const db={...store,read:async()=>s,save:async()=>true};
+  const messages=[];
+  const send=delivery(db,'mock',async(_,opts)=>{
+    messages.push(JSON.parse(opts.body));return Response.json({ok:true});
+  },()=>at);
+  await send();
+  const calendar=calendarService(db,{},()=>at,null,async()=>true);
+  await calendar.admin({action:'delete',id});
+  await calendar.admin({action:'delete',id});
+  await send();
+  assert.deepEqual(messages.map(m=>m.chat_id),[11,11]);
+  assert.match(messages[0].text,/Завтра встречаемся.*Встреча.*19:30 МСК/s);
+  assert.match(messages[1].text,/Событие отменено.*Встреча/s);
+  s.calendar.events[id]={id,sortKey:'2026-12-20',title:'Архив'};
+  s.responses[id]={b:{status:'coming'}};
+  await calendar.admin({action:'delete',id});
+  assert.equal(s.work.notices.length,0);
+});
+
+test('Имя принявшего обмен получает автор, после решения ожидание снято',async()=>{
+  const {s,act}=fixture();
+  await act('a',{action:'swap',to:'b',day:23});
+  const id=s.work.requests[0].id;
+  await act('b',{action:'accepted',id});
+  const waiting=s.work.notices.filter(n=>n.kind==='waiting');
+  assert.deepEqual(waiting.map(n=>n.id),['a']);
+  assert.match(waiting[0].text,/Б подтверждает обмен на 23 декабря.*решения менеджера/s);
+  await act('m',{action:'approve',id});
+  assert.ok(!s.work.notices.some(n=>n.kind==='waiting'));
 });
