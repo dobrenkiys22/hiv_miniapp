@@ -956,3 +956,31 @@ test('Менеджер в Telegram: месячные пожелания и об�
   assert.equal(await p.locator('#mgr-strip .day-card').count(),31);
   assert.equal(await p.innerText('#mgr-next-strip .work .dc-num'),'31');
 });
+
+test('Пожелания: даты обеих половин января выровнены по неделям',async t=>{
+  const p=await open(t);
+  await login(p);
+  const grid=p.locator('#wishes-off-grid');
+  for(const [start,end,offset,tail] of [[1,15,4,2],[16,31,5,0]]){
+    await p.evaluate(([periodStart,periodEnd])=>{
+      Object.assign(window.testData.config.main,{year:2027,month:'январь',periodStart,periodEnd});
+    },[start,end]);
+    await p.click('[data-aji-tab=wishes]');
+    await grid.locator('button').first().waitFor();
+    assert.deepEqual(await grid.locator('.wish-weekday').allTextContents(),['Пн','Вт','Ср','Чт','Пт','Сб','Вс']);
+    assert.equal(await grid.locator('button').count(),end-start+1);
+    assert.equal(await grid.locator('.wish-day-empty[aria-hidden=true]').count(),offset+tail);
+    for(const width of [390,320]){
+      await p.setViewportSize({width,height:740});
+      const aligned=await grid.evaluate((el,offset)=>{
+        const headers=el.querySelectorAll('.wish-weekday');
+        return [...el.querySelectorAll('button')].every((cell,i)=>{
+          const box=cell.getBoundingClientRect();
+          return cell.offsetLeft===headers[(i+offset)%7].offsetLeft && Math.abs(box.width-box.height)<1;
+        });
+      },offset);
+      assert.ok(aligned);
+    }
+    await p.click('[data-aji-tab=home]');
+  }
+});

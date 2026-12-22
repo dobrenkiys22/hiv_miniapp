@@ -1,3 +1,4 @@
+import { renderWeeks, paintDay } from '../wishes/calendar.js';
 // Local examples only. Never mount live form handlers or read employee data.
 export function practice(tour) {
   const panel = document.createElement('section');
@@ -20,21 +21,15 @@ export function practice(tour) {
     previous = selector;
     body.replaceChildren();
     if (selector === '#wishes-period-title' || selector === '#wishes-off-grid') {
-      body.innerHTML = '<p>1–15 июня · пример периода</p><div class="wish-day-grid"></div><p>жел. — желательно　 🔒 — обязательно</p>';
-      for (let d=1;d<=15;d++) {
+      body.innerHTML = '<p>1–15 июня · пример периода</p><div class="wish-day-grid"></div><p>жел. — желательно　 обяз. — обязательно</p>';
+      renderWeeks(body.querySelector('.wish-day-grid'), 2026, 5, 1, 15, (d, dw) => {
         const cell = button('', '', () => {
           days.set(d, ((days.get(d)||0)+1)%3);
-          draw();
+          paintDay(cell, d, dw, days.get(d));
         });
-        function draw() {
-          const value = days.get(d)||0;
-          cell.className = 'wish-day-cell ' + ['','wdc-soft','wdc-hard'][value];
-          cell.innerHTML = d+'<span class="wdc-dow">'+['пн','вт','ср','чт','пт','сб','вс'][(d-1)%7]+'</span><span class="wdc-lbl">'+['–','жел.','🔒'][value]+'</span>';
-          cell.setAttribute('aria-label',d+' июня, '+['рабочий день','желательный выходной','обязательный выходной'][value]);
-        }
-        draw();
-        body.querySelector('.wish-day-grid').append(cell);
-      }
+        paintDay(cell, d, dw, days.get(d)||0);
+        return cell;
+      });
     } else if (selector === '#wishes-strict-cmt-wrap') {
       const strict = [...days.keys()].filter(d=>days.get(d)===2);
       if (!strict.length) {

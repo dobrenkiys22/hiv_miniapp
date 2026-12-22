@@ -1,38 +1,28 @@
 /* ── WISHES TAB ── */
 .wish-day-grid {
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  gap: 5px;
-  padding: 10px;
-  background: #1e1e32;
-  border-radius: 16px;
-  border: 1px solid rgba(255,255,255,0.07);
+  display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px;
+  padding:12px 10px 10px; background:#1e1e32;
+  border-radius:17px; border:1px solid #303043;
 }
+.wish-weekday {
+  text-align:center; font-size:13px; font-weight:700; color:#c3c3d1; padding-bottom:6px;
+}
+.wish-weekday:nth-child(n+6) { color:#ffa18d; }
+.wish-day-empty, .wish-day-cell {
+  aspect-ratio:1; width:100%; min-width:0; border-radius:10px; box-sizing:border-box;
+}
+.wish-day-empty { background:#222236; border:1px dashed #35354a; pointer-events:none; }
 .wish-day-cell {
-  aspect-ratio: 1;
-  display: flex; flex-direction: column;
-  align-items: center; justify-content: center;
-  border-radius: 50%;
-  border: 1px solid transparent;
-  background: rgba(255,255,255,0.05);
-  cursor: pointer;
-  font-size: 0.7rem; font-weight: 700;
-  color: rgba(255,255,255,0.55);
-  line-height: 1.1;
-  transition: all 0.15s;
-  -webkit-tap-highlight-color: transparent;
-  padding: 0;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:0; cursor:pointer;
+  font-family:inherit; font-size:clamp(14px,4.1vw,16px); font-weight:700; line-height:1.1;
+  background:#2c2c41; color:white; border:1px solid transparent;
+  transition:background-color .15s, border-color .15s;
+  -webkit-tap-highlight-color:transparent;
 }
-.wish-day-cell .wdc-dow { font-size: 0.48rem; font-weight: 500; color: rgba(255,255,255,0.28); display: block; }
-.wish-day-cell .wdc-lbl { font-size: 0.42rem; display: block; opacity: 0.22; }
-/* soft = желательно выходной */
-.wish-day-cell.wdc-soft { background: rgba(200,60,80,0.2); color: #ff8a9a; border-color: rgba(200,60,80,0.4); }
-.wish-day-cell.wdc-soft .wdc-dow { color: rgba(255,138,154,0.65); }
-.wish-day-cell.wdc-soft .wdc-lbl { opacity: 1; color: rgba(255,138,154,0.85); }
-/* hard = обязательно выходной */
-.wish-day-cell.wdc-hard { background: rgba(130,20,40,0.5); color: #ffc0ca; border-color: rgba(180,40,60,0.6); }
-.wish-day-cell.wdc-hard .wdc-dow { color: rgba(255,192,202,0.65); }
-.wish-day-cell.wdc-hard .wdc-lbl { opacity: 1; color: rgba(255,192,202,0.85); }
+.wish-day-cell .wdc-lbl { font-size:10px; line-height:11px; color:#ffd2cb; }
+.wish-day-cell.wdc-soft { background:#643146; border-color:#a34a62; }
+.wish-day-cell.wdc-hard { background:#942239; border-color:#e34a60; }
 .wish-legend { display:flex; gap:0.6rem; padding:0 1rem; margin-top:-0.1rem; flex-wrap:wrap; }
 .wish-legend-item { display:flex; align-items:center; gap:5px; font-size:0.62rem; color:rgba(255,255,255,0.35); }
 .wish-legend-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
@@ -84,7 +74,7 @@
   background: rgba(0,160,160,0.2); color: rgba(0,220,220,0.85);
   border-color: rgba(0,180,180,0.35); cursor: default; opacity: 0.7;
 }
-.wish-day-cell.wdc-vac .wdc-dow { color: rgba(0,220,220,0.55); }
+.wish-day-cell.wdc-vac .wdc-lbl { color:inherit; }
 /* strict-day comments */
 .wish-strict-comments { padding: 0 1rem; display: flex; flex-direction: column; gap: 0.4rem; }
 .wish-strict-comment-row { display: flex; align-items: center; gap: 0.5rem; }

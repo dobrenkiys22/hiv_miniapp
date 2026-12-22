@@ -1,3 +1,4 @@
+import { renderWeeks, paintDay } from './calendar.js';
 import { managerMonth } from '../../utils/manager-month.mjs';
 import { db } from '../../services/firebase.js';
 import { MONTHS_RU } from '../../utils/months.js';
@@ -135,32 +136,22 @@ function buildWishGrid() {
   const { periodStart, periodEnd, year, monthIdx } = wishesPeriod;
   const grid = document.getElementById('wishes-off-grid');
   if (!grid) return;
-  grid.innerHTML = '';
   const vacSet = new Set(wishAuthor()?.vacationDays || []);
-  for (let d = periodStart; d <= periodEnd; d++) {
-    const dow = new Date(year, monthIdx, d).getDay();
-    const dw = WNDS_W[dow];
+  renderWeeks(grid, year, monthIdx, periodStart, periodEnd, (d, dw) => {
     const cell = document.createElement('button');
     if (vacSet.has(d)) {
-      cell.className = 'wish-day-cell wdc-vac';
       cell.disabled = true;
-      cell.innerHTML = `${d}<span class="wdc-dow">${dw}</span><span class="wdc-lbl">отп</span>`;
+      paintDay(cell, d, dw, 3);
     } else {
       renderWishCell(cell, d, dw);
       cell.onclick = () => toggleWishOff(d, cell, dw);
     }
-    grid.appendChild(cell);
-  }
+    return cell;
+  });
 }
 
 function renderWishCell(cell, d, dw) {
-  const isHard = wSt.strict.has(d);
-  const isSoft = wSt.off.has(d);
-  cell.className = 'wish-day-cell';
-  if (isHard) cell.classList.add('wdc-hard');
-  else if (isSoft) cell.classList.add('wdc-soft');
-  const lbl = isHard ? '🔒' : isSoft ? 'жел.' : '–';
-  cell.innerHTML = `${d}<span class="wdc-dow">${dw}</span><span class="wdc-lbl">${lbl}</span>`;
+  paintDay(cell, d, dw, wSt.strict.has(d) ? 2 : wSt.off.has(d) ? 1 : 0);
 }
 
 function toggleWishOff(d, cell, dw) {
