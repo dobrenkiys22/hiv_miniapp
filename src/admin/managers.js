@@ -66,7 +66,8 @@ async function saveMgrCreds(id) {
 async function removeManager(id, name) {
   if (!confirm(`Удалить менеджера ${name} и отключить доступ в Telegram?`)) return;
   try {
-    await changeCalendar({action:'revokeManager',id});
+    await changeCalendar({action:'teamAccess',operation:'remove',role:'manager',id});
+    delete calendar.birthdays[id];
     await state.db.collection('managers').doc(id).delete();
     state.managers = state.managers.filter(m => m.id !== id);
     renderManagerList();
@@ -89,9 +90,10 @@ function renderManagerList() {
       <span style="font-weight:600;font-size:0.85rem;flex:0 0 auto;min-width:120px;">${m.name}</span>
       <span style="font-size:0.7rem;color:var(--t-ghost);flex:0 0 auto;">
         ${m.email ? `📧 ${m.email}` : '<span style="color:#c0694a;">email не задан</span>'}
-        ${m.telegramId ? '&nbsp;·&nbsp;TG ✓' : ''}
-        ${m.password ? '&nbsp;·&nbsp;ПИН задан' : '<span style="color:#c0694a;">&nbsp;·&nbsp;ПИН не задан</span>'}
+
+        ${m.password ? '&nbsp;·&nbsp;PIN старого сайта задан' : '<span style="color:#c0694a;">&nbsp;·&nbsp;PIN старого сайта не задан</span>'}
       </span>
+      <button class="btn-xs" data-access-id="${m.id}" data-access-role="manager">Telegram</button>
       <div style="display:flex;gap:0.35rem;align-items:center;flex:1;min-width:200px;">
         <input id="mpe-${m.id}" type="email" placeholder="новый email"
           style="flex:1.4;border:1px solid var(--b-soft);border-radius:var(--r-sm);padding:0.3rem 0.5rem;font-size:0.72rem;color:var(--t-main);background:#fff;outline:none;min-width:0;"

@@ -1,3 +1,4 @@
+import {manageAccess} from './team-access.mjs';
 import {notify} from './notify.mjs';
 import {attending,eventLine} from './messages.mjs';
 import {participants} from './participants.mjs';
@@ -81,8 +82,14 @@ export function calendarService(store,config,clock=Date.now,sheets,authorize){
         return fresh.length>0;
       });
     },
-    async admin({code,ownerToken,action,id,date,name,past,sheetUrl,key,employee,event}){
+    async admin(command){
+      const {code,ownerToken,action,id,date,name,past,sheetUrl,key,employee,event}=command;
       if(authorize ? !(await authorize(ownerToken)) : !valid(code))return null;
+      if(action==='teamAccess'&&authorize){
+        const result=await manageAccess(store,command,config.key);
+        if(result?.accounts&&command.operation!=='list')store.invalidateStaff?.();
+        return result;
+      }
       if(action==='checkNotices'&&authorize)return {ok:true};
       if(action==='revokeManager'&&authorize&&typeof id==='string'){
         return update((c,s)=>{

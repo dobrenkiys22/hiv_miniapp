@@ -62,11 +62,12 @@ function renderAdmin() {
       </div>
       <div class="elr-name" id="elr-name-${emp.id}" title="Нажми для редактирования" onclick="startRenameEmp('${emp.id}')" style="cursor:pointer;">${emp.name}</div>
       <select class="sub-sel" onchange="changeSub('${emp.id}', this.value)">
+        ${['ПРО','Офики','Ранеры'].includes(curSub)?'':'<option disabled selected>Выбрать</option>'}
         <option value="ПРО"    ${curSub==='ПРО'   ?'selected':''}>ПРО</option>
         <option value="Офики"  ${curSub==='Офики'  ?'selected':''}>Офики</option>
         <option value="Ранеры" ${curSub==='Ранеры' ?'selected':''}>Ранеры</option>
       </select>
-      <div class="elr-pin" title="PIN для Telegram хранится отдельно на Mac">PIN на Mac</div>
+      <button class="btn-xs" data-access-id="${emp.id}" data-access-role="employee">Telegram</button>
       <span class="note-btn ${hasNote?'has-note':''}" onclick="editNote('${emp.id}')" title="${hasNote?'Заметка: '+emp.managerNote:'Добавить заметку'}">📝</span>
       <button class="btn-xs" title="День рождения" onclick="editBirthday('${emp.id}')">🎂 ${calendar.birthdays[emp.id]?.date||''}</button>
       <button class="btn-xs" onclick="editVac('${emp.id}')">Отпуск</button>
@@ -81,5 +82,7 @@ function renderAdmin() {
     html += `<div class="emp-grp-hdr">${grp.label}</div>`;
     html += grpList.map(emp => empRow(emp, grpList)).join('');
   });
+  const other=state.employees.filter(emp=>!ADMIN_GROUPS.some(group=>group.filter(emp)));
+  if(other.length)html+='<div class="emp-grp-hdr">Другие сотрудники</div>'+other.map(emp=>empRow(emp,other)).join('');
   list.innerHTML = html;
 }

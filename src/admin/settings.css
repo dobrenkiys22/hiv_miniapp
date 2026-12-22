@@ -504,3 +504,27 @@
 .admin-dark .sched-tbl tr.grp-row td { color: #ffabbc !important; background: #39232c !important; }
 .admin-dark .sched-tbl th[style*="160,80,0"] { color: var(--gold) !important; }
 .admin-dark .cell:hover { background: var(--panel-3) !important; }
+
+.access-launch,.team-tools,#team-dialog header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.65rem; }
+.access-launch h3 { margin-bottom:.3rem; }
+.access-launch span,.team-help,#team-summary { font-size:.8rem; color:var(--t-ghost); }
+#team-dialog { margin:auto; width:min(94vw,620px); max-height:86dvh; overflow:auto; background:var(--panel); border:1px solid var(--b-mid); border-radius:18px; padding:1rem; color:var(--t-main); font:inherit; }
+#team-dialog::backdrop { background:#21181588; }
+#team-dialog h2 { font-size:1.15rem; }
+#team-dialog h3 { margin:1rem 0 .4rem; overflow-wrap:anywhere; }
+#team-dialog p,#team-summary { margin:.75rem 0; line-height:1.5; font-size:.86rem; }
+#team-dialog button { min-height:38px; font-size:.82rem; }
+.team-tools input,.team-tools select { width:100%; min-width:0; flex:1 1 142px; padding:.6rem; font:inherit; font-size:.85rem; border:1px solid var(--b-mid); border-radius:9px; color:var(--t-main); background:var(--panel); }
+#team-dialog .team-row { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1.3fr) 12px; align-items:center; gap:.6rem; width:100%; text-align:left; white-space:normal; overflow-wrap:anywhere; padding:.75rem .25rem; border:0; border-top:1px solid var(--b-soft); border-radius:0; color:var(--t-main); background:transparent; }
+#team-dialog .team-row:hover { background:var(--b-soft); }
+.team-row small { display:block; margin-top:.22rem; color:var(--t-ghost); }
+.team-ok { color:#24754d; }
+.team-stop { color:#ad362c; }
+.admin-dark .team-ok { color:#83d9a8; }
+.admin-dark .team-stop { color:#ff998b; }
+.team-pin { display:block; font-size:1.7rem; letter-spacing:.15em; padding:1rem .25rem; text-align:center; background:var(--b-soft); border-radius:12px; user-select:all; }
+#team-dialog .btn-xs.red { color:#b63832; border-color:#c461584d; }
+.admin-dark #team-dialog .btn-xs.red { color:#ffa799; }
+@media (max-width:480px) {
+  #team-content .btn-row { display:grid; grid-template-columns:1fr; }
+}

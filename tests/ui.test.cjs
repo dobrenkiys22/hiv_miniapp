@@ -1174,3 +1174,50 @@ test('Записались в админке и у менеджера: имен�
     assert.equal(await panel.textContent(),'');
   }
 });
+
+test('Админка: доступ Telegram, поиск, выдача и очистка PIN, блокировка на телефоне',async t=>{
+  const p=await open(t,true);
+  await p.waitForSelector('#screen-manager');
+  const alice={id:'alice',role:'employee',issued:true,linked:true,notifications:true,revision:''};
+  const bob={id:'bob',role:'manager',issued:true,linked:false,notifications:false,revision:''};
+  const commands=[];
+  await p.route('**/calendar',route=>{
+    const cmd=route.request().postDataJSON();
+    const headers={'Access-Control-Allow-Origin':'https://app.test'};
+    if(cmd.action!=='teamAccess')return route.fulfill({headers,json:{events:{},birthdays:{}}});
+    commands.push(cmd.operation);
+    const json={accounts:[alice,bob]};
+    if(cmd.operation!=='list'){
+      assert.equal(cmd.id,'alice');
+      assert.equal(cmd.role,'employee');
+      Object.assign(alice,{linked:false,issued:cmd.operation==='issue',notifications:false,blocked:cmd.operation==='block',revision:'new'});
+      if(cmd.operation==='issue')json.pin='0'.repeat(8);
+    }
+    return route.fulfill({headers,json});
+  });
+  p.on('dialog',d=>d.accept());
+  await p.click('[data-tab="admin"]');
+  await p.click('#team-open');
+  const rows=p.locator('#team-content .team-row');
+  await rows.first().waitFor();
+  assert.equal(await rows.count(),2);
+  for(const width of [390,320,1100]){
+    await p.setViewportSize({width,height:740});
+    assert.ok(await p.locator('#team-dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  }
+  await p.setViewportSize({width:320,height:740});
+  await p.selectOption('#team-filter','silent');
+  assert.match(await rows.innerText(),/Борис/);
+  await p.selectOption('#team-filter','all');
+  await p.fill('#team-search','алис');
+  await rows.click();
+  await p.getByText('Отвязать Telegram',{exact:true}).click();
+  await p.getByText('Выдать PIN',{exact:true}).click();
+  await p.waitForSelector('.team-pin');
+  await p.click('#team-close');
+  await p.waitForSelector('.team-pin',{state:'detached'});
+  await p.click('[data-access-id=alice]');
+  await p.getByText('Заблокировать',{exact:true}).click();
+  await p.getByText('Разблокировать и выдать PIN',{exact:true}).waitFor();
+  assert.deepEqual(commands,['list','unlink','issue','list','block']);
+});

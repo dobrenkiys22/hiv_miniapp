@@ -1,3 +1,4 @@
+import {applyAccess} from './team-access.mjs';
 import {workStorage} from './work-storage.mjs';
 const url = 'https://firestore.googleapis.com/v1/projects/scheduletrubnaya/databases/(default)/documents/hivAuth/registry';
 
@@ -25,17 +26,28 @@ export function firestoreStore(credentials, request = fetch) {
   }
   return {
     ...workStorage(send),
+    async teamPerson(role,id,ownerToken){
+      const collection=role==='manager'?'managers':'employees';
+      const endpoint=url.replace('hivAuth/registry',collection+'/'+encodeURIComponent(id));
+      const r=await request(endpoint+'?mask.fieldPaths=name',{
+        headers:{Authorization:'Bearer '+ownerToken},redirect:'error',signal:AbortSignal.timeout(10000)
+      });
+      if(r.status===404)return null;
+      if(!r.ok)throw Error('Profile unavailable');
+      return {name:(await r.json()).fields?.name?.stringValue};
+    },
     async read() {
       const r = await send(url);
       if (!r.ok) throw Error('Registry unavailable');
       const {fields,updateTime} = await r.json();
       if (fields.owner.stringValue !== credentials.uid || !updateTime) throw Error('Invalid registry');
       const value = field => JSON.parse(fields[field].stringValue);
-      const {calendar,responses,work,...demo}=value('demo');
+      const {calendar,responses,work,teamAccess,...demo}=value('demo');
       const roster=value('roster');
+      applyAccess(roster,teamAccess);
       for(const row of roster)if(row.role==='manager'&&work?.revoked?.includes(row.id))row.active=false;
       return {version:updateTime, roster, links:value('links'),
-        attempts:value('attempts'), demo,calendar,responses,work};
+        attempts:value('attempts'), demo,calendar,responses,work,teamAccess};
     },
     async save(state) {
       // One compare-and-set across all bindings, counters and test shifts.
@@ -43,7 +55,7 @@ export function firestoreStore(credentials, request = fetch) {
       const params = new URLSearchParams({'currentDocument.updateTime':state.version});
       for (const k of ['links','attempts','demo']) {
         params.append('updateMask.fieldPaths',k);
-        fields[k] = {stringValue: JSON.stringify(k==='demo'?{...state.demo,calendar:state.calendar,responses:state.responses,work:state.work}:state[k])};
+        fields[k] = {stringValue: JSON.stringify(k==='demo'?{...state.demo,calendar:state.calendar,responses:state.responses,work:state.work,teamAccess:state.teamAccess}:state[k])};
       }
       const r = await send(url+'?'+params, {method:'PATCH', body:JSON.stringify({fields})});
       if (r.ok) return true;

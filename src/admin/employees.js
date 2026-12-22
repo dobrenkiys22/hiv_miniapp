@@ -59,10 +59,10 @@ async function addEmp() {
 }
 
 async function removeEmp(id, name) {
-  if (!confirm(`Удалить ${name}?`)) return;
+  if (!confirm(`Удалить ${name} и отключить доступ в Telegram?`)) return;
   try {
-    await changeCalendar();
-    if(calendar.birthdays[id])await changeCalendar({action:'birthday',id,name,date:''});
+    await changeCalendar({action:'teamAccess',operation:'remove',role:'employee',id});
+    delete calendar.birthdays[id];
     await state.db.collection('employees').doc(id).delete();
     state.employees = state.employees.filter(e => e.id !== id);
     renderAdmin();
@@ -174,6 +174,7 @@ async function changeSub(id, newSub) {
     await state.db.collection('employees').doc(id).update({ sub: newSub, dept: newDept });
     emp.sub  = newSub;
     emp.dept = newDept;
+    renderAdmin();
     renderSchedGrid();
     toast(`${emp.name.split(' ')[0]} → ${newSub}`);
   } catch(e) { toast('Ошибка смены подразделения'); }

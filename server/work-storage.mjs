@@ -21,6 +21,7 @@ function encode(value){
 export function workStorage(send){
   let staff,until=0;
   return {
+    invalidateStaff(){staff=undefined;},
     async getDoc(path){
       const response=await send(base+'/'+path.split('/').map(encodeURIComponent).join('/'));
       if(response.status===404)return null;
@@ -39,7 +40,7 @@ export function workStorage(send){
       return staff;
     },
     async commitWork(s,changes,dutyCheck){
-      const demo=JSON.stringify({...s.demo,calendar:s.calendar,responses:s.responses,work:s.work});
+      const demo=JSON.stringify({...s.demo,calendar:s.calendar,responses:s.responses,work:s.work,teamAccess:s.teamAccess});
       if(Buffer.byteLength(demo)>131072)return false;
       const docs=[{path:'hivAuth/registry',version:s.version,data:{demo},mask:['demo']},...changes];
       const writes=docs.map(({path,data,version,mask})=>({

@@ -1,3 +1,4 @@
+import './team-access.js';
 import { empSt } from './state.js';
 import { saveSetup } from './firebase.js';
 import { boot } from './boot.js';

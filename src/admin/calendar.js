@@ -1,6 +1,7 @@
 let unlocked=false;
 export const hasCalendarCode=()=>unlocked;
 export function lockCalendar(){
+  document.getElementById('team-dialog')?.close();
   unlocked=false;
   calendar={events:{},birthdays:{}};
   document.getElementById('events-admin-list')?.replaceChildren();
@@ -18,6 +19,10 @@ export async function changeCalendar(change={action:'read'}){
     throw Error('Проверь вход через Google и соединение');
   }
   const data=await response.json();
+  if(change.action==='teamAccess'){
+    if(!Array.isArray(data.accounts))throw Error(({changed:'Доступ уже изменился. Обнови список.',missing:'Карточка не найдена.',role:'Проверь должность в карточке.',removed:'Аккаунт удалён.'})[data.error]||'Доступ не обновлён. Проверь подключение и обнови список.');
+    return data;
+  }
   unlocked=true;
   if(change.action==='checkNotices')return data;
   if(change.action==='sheetCheck')return data;

@@ -314,6 +314,27 @@
       <!-- ADMIN TAB -->
       <div class="tab-panel" id="tab-admin">
         <div class="admin-body">
+          <section class="adm-section access-launch">
+            <div><h3>Доступ в Telegram</h3><span>PIN, привязки и уведомления сотрудников и менеджеров</span></div>
+            <button type="button" class="btn-xs prim" id="team-open">Управлять доступом</button>
+          </section>
+          <dialog id="team-dialog" aria-labelledby="team-title">
+            <header><h2 id="team-title">Доступ в Telegram</h2><button class="btn-xs" id="team-close" aria-label="Закрыть">✕</button></header>
+            <div id="team-controls">
+              <div id="team-summary"></div>
+              <div class="team-tools">
+                <input type="search" id="team-search" placeholder="Поиск по имени" aria-label="Поиск по имени">
+                <select id="team-filter" aria-label="Фильтр доступа">
+                  <option value="all">Вся команда</option><option value="manager">Менеджеры</option>
+                  <option value="linked">Подключены</option><option value="free">Без привязки</option>
+                  <option value="silent">Без уведомлений</option><option value="blocked">Заблокированы</option>
+                </select>
+                <button class="btn-xs" id="team-reload">Обновить</button>
+              </div>
+            </div>
+            <p id="team-message" role="status"></p>
+            <div id="team-content"></div>
+          </dialog>
           <!-- Period config -->
           <div class="adm-section">
             <h3>Настройки периода</h3>
@@ -400,7 +421,7 @@
             <div class="adm-row">
               <div class="adm-f"><label for="ne-birthday">День рождения</label><input id="ne-birthday" placeholder="ДД.ММ" maxlength="5" autocomplete="off"></div>
               <div class="adm-f"><label>Имя</label><input id="ne-name" placeholder="Иван Иванов"></div>
-              <div class="adm-f"><label>PIN</label><input id="ne-pin" maxlength="10" placeholder="1234"></div>
+              <div class="adm-f"><label>PIN старого сайта</label><input type="password" id="ne-pin" maxlength="10" placeholder="1234"></div>
             </div>
             <div class="adm-row">
               <div class="adm-f"><label>Отдел</label>
@@ -433,7 +454,7 @@
             <div class="adm-row">
               <div class="adm-f"><label>Имя</label><input id="nm-name" placeholder="Иван Иванов"></div>
               <div class="adm-f"><label>Email</label><input id="nm-email" type="email" placeholder="ivan@mail.ru"></div>
-              <div class="adm-f"><label>ПИН-код</label><input id="nm-pwd" type="password" maxlength="30" placeholder="пин-код для входа"></div>
+              <div class="adm-f"><label>PIN старого сайта</label><input id="nm-pwd" type="password" maxlength="30" placeholder="пин-код для входа"></div>
               <div class="adm-f"><label for="nm-birthday">День рождения</label><input id="nm-birthday" placeholder="ДД.ММ" maxlength="5"></div>
             </div>
             <div class="btn-row">

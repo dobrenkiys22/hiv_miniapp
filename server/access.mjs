@@ -56,7 +56,7 @@ export function accessService(store, secret, clock=Date.now,sheets,indexKey) {
       // Persist the attempt before scrypt so parallel requests cannot evade the limit.
       if(!await store.save(s))continue;
       let match=null;
-      for(const account of s.roster)if((!index||index.candidate(account,pin)) && await matchesPin(pin,account)){
+      for(const account of s.roster)if(account.hash&&(!index||index.candidate(account,pin)) && await matchesPin(pin,account)){
         if(match)return deny;
         match=account;
       }
