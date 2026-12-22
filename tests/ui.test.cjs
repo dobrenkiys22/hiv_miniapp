@@ -41,7 +41,7 @@ function fakeFirebase({ peer, request, denied, outside, guest, stranger }) {
       where() { return this; }, orderBy() { return this; }, limit() { return this; },
       onSnapshot(fn) { queueMicrotask(() => fn(snapshot())); return () => {}; },
       async add(value) {
-        if (name !== 'employees' && name !== 'swapRequests') throw Error('Unexpected add');
+        if (!['employees','managers','swapRequests'].includes(name)) throw Error('Unexpected add');
         rows.example = structuredClone(value);
         return { id: 'example' };
       },
@@ -141,7 +141,7 @@ test('Выбор ограничен разрешёнными карточкам�
   assert.equal(await p.getByText(/Ева Тест/).count(), 0);
   await p.getByRole('button',{name:/Менеджер/}).click();
   await p.waitForSelector('#manager-app-screen');
-  assert.equal(await p.isVisible('#aji-tour'),false);
+  await p.click('#aji-close');
   await p.reload();
   await p.waitForSelector('#manager-app-screen');
   await p.click('[onclick="doManagerLogout()"]');
@@ -215,6 +215,7 @@ test('Пожелания: отпуск заблокирован, выходно�
 test('Менеджер: кабинет и рабочие вкладки', async t => {
   const p = await open(t, false, { roles: ['manager:bob'] });
   await p.locator('#mgr-greeting-name').filter({ hasText: 'Борис' }).waitFor();
+  await p.click('#aji-close');
   assert.equal(await p.getByRole('button',{name:'Состав',exact:true}).count(),0);
   await p.click('#mgr-wishes-btn');
   await p.waitForSelector('.wish-day-cell');
@@ -779,7 +780,10 @@ test('PIN explains invalid input and blocks repeated submissions while waiting',
 test('Менеджер входит по PIN, согласует заявку и публикует встречу через сервер',async t=>{
   const p=await open(t,false,{pending:true});
   const headers={'Access-Control-Allow-Origin':'https://app.test'};
-  const pilot={work:true,manager:true,self:'m',managers:[{id:'m',name:'Тест'}],managerCells:{m:{days:{3:'У'}}},
+  await p.clock.setFixedTime(new Date('2026-12-23T12:00:00Z'));
+  const pilot={work:true,manager:true,self:'m',
+    birthdays:[{name:'Анна',date:'23.12'},{name:'Тест',date:'01.01'},{name:'Позже',date:'01.02'}],
+    managers:[{id:'m',name:'Тест'}],managerCells:{m:{days:{3:'У'}}},
     config:{year:2030,month:'август',periodStart:1,periodEnd:15,key:'2030_август_1-15'},
     cells:{a:{days:{3:'В'}}},employees:[{id:'a',name:'Анна'}],events:[1,2,3].map(day=>({
       id:'prior'+day,title:'Тренинг '+day,sortKey:'2030-08-0'+day,time:'10:00'
@@ -787,8 +791,10 @@ test('Менеджер входит по PIN, согласует заявку и
     requests:[{id:'r',day:3,type:'give',fromEmployeeName:'Анна',toEmployeeName:'Борис',fromShift:'В'}]};
   const profiles=[require('node:crypto').createHash('sha256').update('manager:m').digest('hex')];
   await p.route('**/telegram/bind',route=>route.fulfill({headers,json:{pilot,profiles,session:'test'}}));
+  const actions=[];
   await p.route('**/pilot/action',route=>{
     const {command}=route.request().postDataJSON();
+    actions.push(command.action);
     if(command.action==='approve'&&command.id==='r')pilot.requests=[];
     if(command.action==='assignTask')pilot.tasks=[{...command,employeeName:'Анна',id:'t',status:'active'}];
     if(command.action==='createEvent')pilot.events.push({...command.event,id:'meeting',date:command.event.sortKey});
@@ -796,6 +802,16 @@ test('Менеджер входит по PIN, согласует заявку и
   });
   await p.getByLabel('PIN',{exact:true}).fill('81746293');
   await p.click('#access-actions button');
+  await p.click('#aji-next');
+  await p.getByText('Кто выходит на замену?',{exact:true}).waitFor();
+  for(let i=2;i<=8;i++)await p.click('#aji-next');
+  await p.locator('#aji-copy').filter({hasText:'сбор закрыт'}).waitFor();
+  assert.equal(await p.isVisible('#mgr-wishes-btn'),false);
+  for(let i=9;i<=11;i++)await p.click('#aji-next');
+  await p.click('#aji-next');
+  assert.deepEqual(actions.filter(action=>action!=='read'),[]);
+  assert.deepEqual(await p.locator('#tab-mgr-home .bm-name').allTextContents(),['Анна','Тест']);
+  assert.match(await p.locator('#tab-mgr-home .bm-tag').first().innerText(),/Сегодня/);
   await p.click('#mgr-review-list button:last-child');
   await p.getByText('График обновлён',{exact:true}).waitFor();
   await p.click('#mgr-tab-bar button:nth-child(3)');
@@ -821,12 +837,23 @@ test('Менеджер входит по PIN, согласует заявку и
   await p.selectOption('#mgr-event-form [name=mode]','internal');
   await p.locator('#mgr-event-form button').scrollIntoViewIfNeeded();
   await p.click('#mgr-event-form button');
-  await p.locator('#mgr-events-list summary').filter({hasText:'Планёрка'}).waitFor();
+  await p.locator('#mgr-events-list button').filter({hasText:'Планёрка'}).click();
+  await p.waitForSelector('#manager-app-screen #ev-modal.open');
+  assert.equal(await p.innerText('#ev-modal-title'),'Планёрка');
+  assert.equal(await p.locator('#ev-modal .signup').count(),0);
+  await p.locator('#ev-modal').click({position:{x:5,y:5}});
   await p.click('#mgr-tab-bar button:first-child');
   const fourth=p.locator('#mgr-mini-events button').nth(3);
   assert.match(await fourth.innerText(),/Планёрка/);
   await fourth.click();
-  await p.locator('#mgr-events-list details[open]').filter({hasText:'Планёрка'}).waitFor();
+  await p.waitForSelector('#ev-modal.open');
+  assert.equal(await p.innerText('#ev-modal-title'),'Планёрка');
+  for(const width of [390,320]){
+    await p.setViewportSize({width,height:720});
+    for(const selector of ['#bday-card','#mgr-mini-events','.ev-modal-scroll']){
+      assert.ok(await p.locator(selector).evaluate(el=>el.scrollWidth<=el.clientWidth+1),selector);
+    }
+  }
   assert.equal(await p.evaluate(()=>window.readAttempts),0);
 });
 
@@ -872,7 +899,7 @@ test('Задачи: назначение, возврат, повторная с�
 test('Пожелания: открытие и закрытие вкладки у обеих ролей без перезагрузки',async t=>{
   for(const manager of [false,true]){
     const p=await open(t,false,manager?{roles:['manager:bob']}:{});
-    if(manager)await p.waitForSelector('#mgr-greeting-name');
+    if(manager)await p.click('#aji-close');
     else await login(p);
     const button=p.locator(manager?'#mgr-wishes-btn':'[data-aji-tab="wishes"]');
     const change=async value=>p.evaluate(v=>{
@@ -983,4 +1010,72 @@ test('Пожелания: даты обеих половин января выр
     }
     await p.click('[data-aji-tab=home]');
   }
+});
+
+test('Аджи менеджера показывает кабинет, помнит просмотр и не меняет данные',async t=>{
+  const p=await open(t,false,{roles:['manager:bob']});
+  await p.waitForSelector('#aji-tour[open]');
+  const before=await p.evaluate(()=>window.testData);
+  const tabs=['home','home','home','sched','sched','sched','tasks','tasks','wishes','events','events','home'];
+  for(let i=0;i<tabs.length;i++){
+    assert.equal(await p.innerText('#aji-progress'),(i+1)+' / '+tabs.length);
+    assert.equal(await p.locator('#mgr-tab-bar .active').getAttribute('data-mgr-tab'),tabs[i]);
+    if(i===8)await p.waitForSelector('#wishes-off-grid button');
+    for(const width of [390,320]){
+      await p.setViewportSize({width,height:700});
+      await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+      const bubble=await p.locator('#aji-bubble').boundingBox();
+      const ring=await p.locator('#aji-spot').boundingBox();
+      assert.ok(bubble.y>=0&&bubble.y+bubble.height<=701&&bubble.x+bubble.width<=width+1,'карточка '+i);
+      assert.ok(ring.y>=0&&ring.y+ring.height<=701&&ring.width>8,'подсветка '+i);
+    }
+    if(i===10){
+      assert.ok(await p.isVisible('#mgr-event-form'));
+      await p.click('#aji-back');
+      await p.click('#aji-next');
+    }
+    await p.click('#aji-next');
+  }
+  assert.equal(await p.isVisible('#aji-tour'),false);
+  assert.deepEqual(await p.evaluate(()=>window.testData),before);
+  await p.reload();
+  await p.waitForSelector('#mgr-greeting-name');
+  assert.equal(await p.isVisible('#aji-tour'),false);
+  await p.click('#aji-start');
+  await p.click('#aji-close');
+  assert.equal(await p.isVisible('#aji-tour'),false);
+});
+
+test('Админка: день рождения менеджера можно добавить, изменить и убрать', async t=>{
+  const p=await open(t,true);
+  await p.waitForSelector('#screen-manager');
+  await p.click('[data-tab="admin"]');
+  const birthdays={};
+  await p.route('**/calendar',route=>{
+    const {action,id,date,name}=route.request().postDataJSON();
+    if(action==='birthday'){
+      if(date)birthdays[id]={name,date};
+      else delete birthdays[id];
+    }
+    return route.fulfill({headers:{'Access-Control-Allow-Origin':'https://app.test'},json:{birthdays,events:{}}});
+  });
+  const button=p.locator('#mgr-list-admin [title="День рождения"]');
+  for(const date of ['29.02','01.01','']){
+    p.once('dialog',d=>d.accept(date));
+    await button.click();
+    await p.locator('#mgr-list-admin [title="День рождения"]').filter({hasText:date||/^🎂\s*$/}).waitFor();
+    assert.equal(birthdays.bob?.date||'',date);
+  }
+  assert.equal(await p.evaluate(()=>window.testData.managers.bob.birthday),undefined);
+  await p.fill('#nm-name','Новый менеджер');
+  await p.fill('#nm-email','new@example.test');
+  await p.fill('#nm-pwd','mock');
+  await p.fill('#nm-birthday','31.04');
+  await p.click('[onclick="addManager()"]');
+  assert.equal(await p.evaluate(()=>!!window.testData.managers.example),false);
+  await p.fill('#nm-birthday','27.04');
+  await p.click('[onclick="addManager()"]');
+  await p.locator('#mgr-list-admin [title="День рождения"]').filter({hasText:'27.04'}).waitFor();
+  assert.equal(birthdays.example.date,'27.04');
+  assert.equal(await p.evaluate(()=>window.testData.managers.example.birthday),undefined);
 });

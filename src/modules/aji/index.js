@@ -1,15 +1,17 @@
 import { practice } from './practice.js';
 import { switchTab, switchSub } from '../../core/navigation.js';
 import { setSwapMode } from '../swaps/index.js';
-import { steps } from './steps.js';
+import { steps as employeeSteps } from './steps.js';
 
 const gestures = ['wave', 'like', 'jump', 'heart'];
 const find = selector => document.querySelector(selector);
 const get = id => document.getElementById('aji-' + id);
 const visible = el => el && el.getClientRects().length && el.offsetHeight;
 
-export function welcome(id,autoStart=true) {
-  const key = 'hiv.aji.v2.' + id;
+export function welcome(id,autoStart=true,manager=null) {
+  const steps = manager?.steps || employeeSteps;
+  const screen = manager ? '#manager-app-screen' : '#app-screen';
+  const key = (manager ? 'hiv.aji.manager.v1.' : 'hiv.aji.v2.') + id;
   const tour = get('tour');
   const start = get('start');
   const card = get('bubble');
@@ -40,9 +42,10 @@ export function welcome(id,autoStart=true) {
     cancelAnimationFrame(frame);
     clearPreview();
     endPractice();
+    manager?.restore();
     tour.close();
-    if (currentTab === 'home') start.focus({preventScroll:true});
-    else find('#app-screen .tb-item.active').focus({preventScroll:true});
+    if (visible(start)) start.focus({preventScroll:true});
+    else find(screen+' .tb-item.active')?.focus({preventScroll:true});
   }
   function targetFor(tab, selector, mode) {
     const shift = find('#my-strip .day-card.work');
@@ -78,10 +81,11 @@ export function welcome(id,autoStart=true) {
   // Follow late content, rotation and the changing height of Telegram's webview.
   function position() {
     const [tab, selector, , copy, , mode] = steps[step];
-    if (tab === 'wishes' && visible(find('#wishes-closed'))) demo ??= practice(tour);
-    const target = demo ? demo.show(selector) : targetFor(tab, selector, mode);
+    if (!manager && tab === 'wishes' && visible(find('#wishes-closed'))) demo ??= practice(tour);
+    const [target, text] = manager ? manager.focus(tab, selector, copy)
+      : [demo ? demo.show(selector) : targetFor(tab, selector, mode), copy];
     if (!target) return;
-    let message = copy;
+    let message = text;
     const feedback = selector === '#anon-card';
     if (feedback && !target.matches('.anon-trigger'))
       message = 'Здесь, внизу главной, можно будет анонимно написать менеджеру. В тестовом профиле отправка отключена.';
@@ -148,17 +152,18 @@ export function welcome(id,autoStart=true) {
   }
   function show(index) {
     cancelAnimationFrame(frame);
-    const [tab, , title, , sub, mode] = steps[index];
+    const [tab, selector, title, , sub, mode] = steps[index];
     const last = index === steps.length-1;
     if (!mode || mode !== steps[step][5]) clearPreview();
     if (tab !== 'wishes') endPractice();
     step = index;
-    if (tab !== currentTab) {
+    if (manager) manager.show(tab, selector, sub);
+    else if (tab !== currentTab) {
       switchTab(tab, find('[data-aji-tab="' + tab + '"]'));
       currentTab = tab;
       find('#tab-' + tab).scrollTop = 0;
     }
-    if (sub && !find('#sst-'+sub).classList.contains('active')) switchSub(sub);
+    if (!manager && sub && !find('#sst-'+sub).classList.contains('active')) switchSub(sub);
     get('title').textContent = title;
     get('progress').textContent = (step+1) + ' / ' + steps.length;
     get('next').textContent = last ? 'Готово' : 'Дальше';
@@ -191,7 +196,7 @@ export function welcome(id,autoStart=true) {
   const observer = new ResizeObserver(refresh);
   observer.observe(tour);
   observer.observe(card);
-  for (const section of document.querySelectorAll('#app-screen .tab-content > *, #ev-modal-action, #swap-sheet')) observer.observe(section);
+  for (const section of document.querySelectorAll(screen+' .tab-content > *, #ev-modal-action, #swap-sheet')) observer.observe(section);
   tour.oncancel = event => { event.preventDefault(); stop(); };
   get('skip').onclick = compact;
   start.onclick = () => { compact(); show(0); };

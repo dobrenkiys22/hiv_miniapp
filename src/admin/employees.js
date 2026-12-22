@@ -8,8 +8,8 @@ import { renderAdmin } from './settings-view.js';
 export { addEmp, removeEmp, startRenameEmp, changePin, editVac, changeSub, editNote, moveEmp };
 
 export const unlockCalendar=()=>loadAdminEvents();
-export async function editBirthday(id){
-  const employee=state.employees.find(e=>e.id===id);
+export async function editBirthday(id,role='employee'){
+  const employee=(role==='manager'?state.managers:state.employees).find(e=>e.id===id);
   if(!employee)return;
   try{
     await changeCalendar();

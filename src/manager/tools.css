@@ -23,19 +23,18 @@
 #mgr-create summary { color:#ffb097; font-size:16px; font-weight:700; }
 #mgr-create summary::after { content:'+'; margin-left:auto; font:24px/1 system-ui; }
 #mgr-create[open] summary::after { content:'−'; }
-#mgr-events-list details { background:#1e1e32; border:1px solid #ffffff19; border-radius:16px; margin-bottom:10px; }
-#mgr-events-list details[open] { border-color:#ff957880; }
-.mgr-entry::after { content:''; width:7px; height:7px; flex:none; border:solid #c1bfd1; border-width:0 2px 2px 0; transform:rotate(45deg); }
-details[open] > .mgr-entry::after { transform:rotate(225deg); }
-#mgr-mini-events .mgr-entry::after { transform:rotate(-45deg); }
+.mgr-entry::after { content:''; width:7px; height:7px; flex:none; border:solid #c1bfd1; border-width:0 2px 2px 0; transform:rotate(-45deg); }
+#mgr-events-list .mgr-entry {
+  border-radius:17px; margin-bottom:10px; border:1px solid #ffffff14;
+  background:radial-gradient(ellipse at 95% 0%, #402533, transparent 65%), #1d1c26;
+}
 #mgr-mini-events .mgr-entry + .mgr-entry { border-top:1px solid #ffffff17; }
 #mgr-mini-events .mgr-entry { padding-block:11px; }
-.mgr-date { flex:0 0 64px; text-align:center; font-weight:700; font-size:13px; padding:8px 3px; border-radius:10px; background:#392b39; color:#ffbaa1; }
+.mgr-date { flex:0 0 52px; text-align:center; font-weight:700; font-size:11px; padding:8px 3px; border-radius:13px; background:#492732; color:#ffaea2; text-transform:uppercase; }
+.mgr-date strong { display:block; font-size:22px; color:white; }
 .mgr-copy { flex:1; min-width:0; overflow-wrap:anywhere; }
 .mgr-copy strong { display:block; font-size:16px; line-height:1.28; }
 .mgr-meta { display:block; margin-top:4px; font-size:13px; color:#ceccdf; }
-#mgr-events-list p { padding:12px 0 16px; margin:0 15px; border-top:1px solid #ffffff20; color:#e4e3ef; }
-#mgr-events-list a { display:block; padding:0 15px 16px; color:#a4d5ff; }
 #mgr-event-form { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; padding:0 14px 14px; }
 #mgr-event-form label:not([hidden]) { display:flex; flex-direction:column; gap:6px; min-width:0; font-weight:600; }
 #mgr-event-form :is(input,textarea,select) {

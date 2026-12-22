@@ -323,3 +323,14 @@ test('Ключи месяца менеджеров совпадают в бра�
     assert.deepEqual(server.managerMonth(cfg),browser.managerMonth(cfg));
   }
 });
+
+test('Дата удалённого менеджера исчезает из общего календаря, другие даты остаются',async()=>{
+  const {s}=fixture();
+  s.calendar={events:{},birthdays:{m:{name:'М',date:'20.01'},a:{name:'А',date:'10.01'}}};
+  const service=calendarService({read:async()=>s,save:async()=>true},{},Date.now,null,async token=>token==='owner');
+  const cmd={action:'revokeManager',id:'m'};
+  assert.equal(await service.admin(cmd),null);
+  assert.ok(s.calendar.birthdays.m);
+  await service.admin({...cmd,ownerToken:'owner'});
+  assert.deepEqual(Object.keys(s.calendar.birthdays),['a']);
+});

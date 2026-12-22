@@ -1,5 +1,5 @@
 import { fmtEvDate } from '../modules/events/data.js';
-import { switchMgrTab } from './navigation.js';
+import { showEventDetails, TYPE_STYLE } from '../modules/events/index.js';
 import { db } from '../services/firebase.js';
 import { state } from '../core/state.js';
 export { addManagerEvent, renderMgrEventsTab, renderMgrMiniEvents };
@@ -58,57 +58,37 @@ function part(tag,cls,text){
   return node;
 }
 
-function heading(event,tag){
-  const row=part(tag,'mgr-entry','');
-  const date=part('span','mgr-date',fmtEvDate(event));
+function eventButton(event){
+  const row=part('button','mgr-entry','');
+  row.type='button';
+  const date=part('span','mgr-date','');
+  const [day,month]=fmtEvDate(event).split(' ');
+  date.append(part('strong','',day),part('span','',month||''));
   const copy=part('span','mgr-copy','');
+  const badge=part('span','ev-badge',event.label||'Событие');
+  const style=TYPE_STYLE[event.type]||TYPE_STYLE.fun;
+  badge.style.background=style.bg;
+  badge.style.color=style.color;
   const mode=event.sheetUrl?'Google Таблица':event.internalSignup?'Запись в HiV':'Без записи';
-  copy.append(part('strong','',event.title),part('span','mgr-meta',[event.time,mode].filter(Boolean).join(' · ')));
+  copy.append(badge,part('strong','',event.title),part('span','mgr-meta',[event.time,mode].filter(Boolean).join(' · ')));
   row.append(date,copy);
+  row.onclick=()=>showEventDetails(event,true);
   return row;
 }
 
+function renderList(id,events){
+  const list=document.getElementById(id);
+  list.replaceChildren(...events.map(eventButton));
+  if(!events.length)list.textContent='Ближайших событий нет';
+}
+
 async function renderMgrEventsTab(){
-  const list=document.getElementById('mgr-events-list');
   const snap=await db.collection('events').get();
   const events=upcoming(snap.docs.map(d=>({...d.data(),id:d.id})));
-  const opened=new Set([...list.querySelectorAll('details[open]')].map(row=>row.dataset.id));
-  list.replaceChildren();
-  if(!events.length)list.textContent='Ближайших событий нет';
-  for(const e of events){
-    const row=document.createElement('details');
-    row.dataset.id=e.id;
-    row.open=opened.has(e.id);
-    row.append(heading(e,'summary'));
-    const info=[e.label,e.desc,...(e.organizers||[]).map(o=>o.name)].filter(Boolean);
-    row.append(part('p','',info.join('\n')||'Подробностей пока нет'));
-    if(e.sheetUrl && /^https:\/\/docs\.google\.com\/spreadsheets\//.test(e.sheetUrl)){
-      const link=part('a','','Открыть таблицу ↗');
-      link.href=e.sheetUrl;
-      link.target='_blank';
-      link.rel='noopener noreferrer';
-      row.append(link);
-    }
-    list.append(row);
-  }
+  renderList('mgr-events-list',events);
   renderMgrMiniEvents(events);
 }
 
 function renderMgrMiniEvents(events=upcoming(state.EVENTS_CACHE)){
-  const el=document.getElementById('mgr-mini-events');
-  el.replaceChildren();
-  if(!events.length)el.textContent='Ближайших событий нет';
-  for(const event of events){
-    const button=heading(event,'button');
-    button.onclick=()=>{
-      switchMgrTab('events',document.querySelector('#mgr-tab-bar .tb-item:last-child'));
-      document.getElementById('mgr-create').open=false;
-      const row=[...document.querySelectorAll('#mgr-events-list details')].find(r=>r.dataset.id===event.id);
-      if(!row)return;
-      row.open=true;
-      row.scrollIntoView({block:'center'});
-      row.querySelector('summary').focus({preventScroll:true});
-    };
-    el.append(button);
-  }
+  renderList('mgr-mini-events',events);
 }

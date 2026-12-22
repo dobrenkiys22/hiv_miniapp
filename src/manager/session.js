@@ -1,3 +1,5 @@
+import { welcome } from '../modules/aji/index.js';
+import { managerGuide } from '../modules/aji/manager.js';
 import { setupWishes } from '../modules/wishes/index.js';
 import { db } from '../services/firebase.js';
 import { renderReviews } from './reviews.js';
@@ -12,6 +14,10 @@ export { loginManager, doManagerLogout };
 
 function loginManager(mgr) {
   state.currentManager = mgr;
+  // Reuse the live calendar and the event sheet for the active profile.
+  document.getElementById('mgr-mini-events').closest('.section')
+    .before(document.getElementById('bday-card').closest('.section'));
+  document.getElementById('manager-app-screen').append(document.getElementById('ev-modal'));
   setupEvents();
   setupTasks();
   if(db.isWork){
@@ -41,8 +47,9 @@ function loginManager(mgr) {
   } catch(e) {}
   const tab=new URLSearchParams(location.search).get('tab');
   setupWishes(true,tab==='wishes');
+  welcome(mgr.id,!tab,managerGuide());
   if(['sched','tasks','events'].includes(tab)){
-    document.querySelector(`#mgr-tab-bar button[onclick^="switchMgrTab('${tab}'"]`)?.click();
+    document.querySelector(`#mgr-tab-bar [data-mgr-tab="${tab}"]`)?.click();
   }
 }
 

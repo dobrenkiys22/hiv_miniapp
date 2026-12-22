@@ -509,23 +509,23 @@
 
   <!-- TAB BAR -->
   <div class="tab-bar" id="mgr-tab-bar">
-    <button class="tb-item active" onclick="switchMgrTab('home', this)">
+    <button class="tb-item active" data-mgr-tab="home" onclick="switchMgrTab('home', this)">
       <div class="tb-icon">🏠</div>
       <span class="tb-label">Главная</span>
     </button>
-    <button class="tb-item" onclick="switchMgrTab('sched', this)">
+    <button class="tb-item" data-mgr-tab="sched" onclick="switchMgrTab('sched', this)">
       <div class="tb-icon">📅</div>
       <span class="tb-label">График</span>
     </button>
-    <button class="tb-item" onclick="switchMgrTab('tasks', this)">
+    <button class="tb-item" data-mgr-tab="tasks" onclick="switchMgrTab('tasks', this)">
       <div class="tb-icon">🎯</div>
       <span class="tb-label">Задачи</span>
     </button>
-    <button class="tb-item" style="display:none" id="mgr-wishes-btn" onclick="switchMgrTab('wishes', this)">
+    <button class="tb-item" style="display:none" id="mgr-wishes-btn" data-mgr-tab="wishes" onclick="switchMgrTab('wishes', this)">
       <div class="tb-icon">📝</div>
       <span class="tb-label">Пожелания</span>
     </button>
-    <button class="tb-item" onclick="switchMgrTab('events', this)">
+    <button class="tb-item" data-mgr-tab="events" onclick="switchMgrTab('events', this)">
       <div class="tb-icon">🗓️</div>
       <span class="tb-label">События</span>
     </button>

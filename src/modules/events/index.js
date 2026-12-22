@@ -6,7 +6,7 @@ export { renderEventsList, openEvModal, closeEvModal };
 
 // loadEventsFromFirestore() вызывается ниже, после инициализации Firebase
 
-const TYPE_STYLE = {
+export const TYPE_STYLE = {
   sport:    { bg: 'rgba(245,64,41,0.15)', color: '#F54029' },
   training: { bg: 'rgba(138,180,248,0.15)', color: '#8ab4f8' },
   fun:      { bg: 'rgba(251,191,36,0.15)', color: '#fbbf24' },
@@ -92,7 +92,10 @@ function evCard(i, ev, dimmed) {
 }
 
 function openEvModal(i) {
-  const ev = EVENTS[i];
+  showEventDetails(EVENTS[i]);
+}
+
+export function showEventDetails(ev, manager=false) {
   document.getElementById('ev-modal-badge').textContent = ev.label || 'событие';
   document.getElementById('ev-modal-title').textContent = ev.title;
   const date = document.getElementById('ev-modal-date');
@@ -123,7 +126,7 @@ function openEvModal(i) {
   let btns = '';
 
   // RSVP блок — только если у события есть id в Firestore и allowRsvp
-  if (ev.allowRsvp && ev.id) {
+  if (!manager && ev.allowRsvp && ev.id) {
     btns += `<div class="rsvp-section" id="rsvp-block-${ev.id}">
       <div class="rsvp-label">Отметь своё участие</div>
       <div style="font-size:0.75rem;color:rgba(255,255,255,0.35);margin-bottom:0.65rem;">Загрузка…</div>
@@ -148,11 +151,19 @@ function openEvModal(i) {
   </a>`;
 
   action.innerHTML = `<div style="display:flex;flex-direction:column;gap:0">${btns}</div>`;
-  showSignup(action,ev);
+  if (manager) {
+    const names=(ev.organizers||[]).map(o=>o.name).filter(Boolean);
+    if (names.length) {
+      const by=document.createElement('p');
+      by.className='ev-modal-desc';
+      by.textContent='Организатор · '+names.join(', ');
+      action.prepend(by);
+    }
+  } else showSignup(action,ev);
   document.getElementById('ev-modal').classList.add('open');
 
   // Загружаем RSVP статус если нужно
-  if (ev.allowRsvp && ev.id) {
+  if (!manager && ev.allowRsvp && ev.id) {
     loadMyRsvpAndRender(ev.id);
   }
 }

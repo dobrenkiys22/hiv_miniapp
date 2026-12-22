@@ -84,6 +84,7 @@ export function calendarService(store,config,clock=Date.now,sheets,authorize){
       if(action==='revokeManager'&&authorize&&typeof id==='string'){
         return update((c,s)=>{
           if(!s.roster.some(a=>a.role==='manager'&&a.id===id))return false;
+          delete c.birthdays?.[id];
           const work=s.work??={};
           work.revoked=[...new Set([...(work.revoked||[]),id])];
           for(const [key,link] of Object.entries(s.links))if(link.id===id)delete s.links[key];
