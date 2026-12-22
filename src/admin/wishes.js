@@ -19,6 +19,7 @@ function normalize(value) {
 }
 
 function groupFor(employee, wish) {
+  if (wish.dept === 'Менеджеры') return 'Менеджеры';
   const sub = normalize(employee?.sub || wish.sub || employee?.dept || wish.dept);
   if (sub === 'про') return 'ПРО';
   if (/^ранн?ер/.test(sub)) return 'Раннеры';
@@ -33,7 +34,7 @@ function renderWishes() {
   let count = 0;
   for (const w of state.wishesArr) {
     const employee = state.employees.find(e => w.employeeId && e.id === w.employeeId)
-      || state.employees.find(e => e.name === w.name);
+      || (!w.employeeId && state.employees.find(e => e.name === w.name));
     const group = groupFor(employee, w);
     const name = normalize([employee?.name, w.name].join(' '));
     if ((role.value && role.value !== group) || !words.every(word => name.includes(word))) continue;

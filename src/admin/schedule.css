@@ -81,9 +81,24 @@
   padding: 0.375rem;
   box-shadow: 0 10px 40px rgba(26,18,10,0.2);
   min-width: 136px;
+  max-width: min(19rem, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  box-sizing: border-box;
   display: none;
 }
 #cell-popup.open { display: block; }
+.pop-wish {
+  padding: .35rem .7rem .55rem;
+  margin-bottom: .2rem;
+  border-bottom: 1px solid var(--b-warm);
+  font-size: .8rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.pop-wish strong { color: #da3546; }
+.pop-wish div { margin-top: .2rem; }
 .pop-shift {
   display: block; width: 100%;
   padding: 0.42rem 0.7rem;

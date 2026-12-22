@@ -230,11 +230,6 @@ function openPopup(cell, evt) {
   state.popupEmpId = empId; state.popupDay = day; state.popupIsMgr = cell.dataset.dept === 'manager';
   const shifts = state.popupIsMgr ? ['Х','У','Д12','В',''] : isRun ? ['Д12','В',''] : ['У','Д12','В',''];
   let html = '';
-  // Show what employee wished for (if any)
-  if (wishInfo) {
-    html += `<div style="font-size:0.65rem;color:var(--t-ghost);padding:0.3rem 0.7rem 0.1rem;font-style:italic">${wishInfo}</div>`;
-    html += '<div class="pop-div"></div>';
-  }
   html += shifts.map(s =>
     `<button class="pop-shift ${s===curSh?'cur':''}" onclick="setShift('${s}')">${s||'Выходной'}</button>`
   ).join('');
@@ -249,10 +244,31 @@ function openPopup(cell, evt) {
   html += `<span class="pop-z clr-z" onclick="setZone('')">✕</span>`;
   html += '</div>';
   popup.innerHTML = html;
+  const wish = state.wishesArr.find(w => w.employeeId === empId);
+  const strict = wish?.strictDays?.includes(day);
+  if (strict || wishInfo) {
+    const info = document.createElement('div');
+    info.className = 'pop-wish';
+    if (strict) {
+      const title = document.createElement('strong');
+      title.textContent = 'Просит выходной';
+      info.append(title);
+      const reason = wish.dayComments?.[day]?.trim();
+      if (reason) {
+        const comment = document.createElement('div');
+        comment.textContent = reason;
+        info.append(comment);
+      }
+    } else info.textContent = wishInfo;
+    popup.prepend(info);
+  }
+  popup.classList.add('open');
   // Position — справа от ячейки, чтобы не перекрывать её
   const r = cell.getBoundingClientRect();
-  const pw = 160;
-  const ph = 240;
+  popup.style.left = '0px';
+  popup.scrollTop = 0;
+  const pw = popup.offsetWidth;
+  const ph = popup.offsetHeight;
   let left = r.right + 4;
   if (left + pw > window.innerWidth - 8) left = r.left - pw - 4;
   if (left < 4) left = 4;
@@ -261,7 +277,6 @@ function openPopup(cell, evt) {
   if (top < 4) top = 4;
   popup.style.left = left + 'px';
   popup.style.top  = top + 'px';
-  popup.classList.add('open');
 }
 
 document.addEventListener('click', () => {

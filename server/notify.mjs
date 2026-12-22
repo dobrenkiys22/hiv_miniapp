@@ -11,6 +11,19 @@ export function notify(s,ids,text,now,requestId,kind){
   }
 }
 
+function telegramMessage(n,chatId,manager){
+  const tab=n.kind==='task'||n.kind==='reminder'?'tasks':
+    n.kind==='events'?'events':n.kind==='wishes'?'wishes':
+    manager&&n.requestId?'home':'sched';
+  const labels={tasks:'Открыть задачи',events:'Открыть события',wishes:'Открыть пожелания',home:'Открыть заявки',sched:'Открыть график'};
+  const url='https://dobrenkiys22.github.io/hiv_miniapp/?tab='+tab;
+  // Telegram counts entity offsets in UTF-16, just like JS. User text stays literal.
+  const heading=n.kind==='shift'&&n.text.includes('📅 Завтра')?n.text.indexOf('📅 Завтра'):0;
+  const length=n.text.slice(heading).split('\n',1)[0].length;
+  return {chat_id:chatId,text:n.text,entities:[{type:'bold',offset:heading,length}],
+    reply_markup:{inline_keyboard:[[{text:labels[tab],web_app:{url}}]]}};
+}
+
 export function delivery(store,token,request=fetch,clock=Date.now){
   let running;
   async function flush(){
@@ -23,7 +36,8 @@ export function delivery(store,token,request=fetch,clock=Date.now){
     const results=new Map();
     for(const n of due){
       const link=Object.values(s.links).find(l=>l.id===n.id);
-      if(!Number.isSafeInteger(link?.chatId)||!s.roster.some(a=>a.id===n.id&&a.work&&a.active))continue;
+      const person=s.roster.find(a=>a.id===n.id&&a.work&&a.active);
+      if(!Number.isSafeInteger(link?.chatId)||!person)continue;
       if(n.kind==='reminder'){
         const person=await store.getDoc('employees/'+n.id);
         const t=person?.data.tasks?.find(t=>taskId(t)===n.taskId);
@@ -42,7 +56,7 @@ export function delivery(store,token,request=fetch,clock=Date.now){
       try{
         const res=await request('https://api.telegram.org/bot'+token+'/sendMessage',{
           method:'POST',redirect:'error',signal:AbortSignal.timeout(6000),
-          headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:link.chatId,text:n.text})});
+          headers:{'Content-Type':'application/json'},body:JSON.stringify(telegramMessage(n,link.chatId,person.role==='manager'))});
         ok=res.ok && (await res.json()).ok===true;
       }catch{}
       results.set(n.key,ok);

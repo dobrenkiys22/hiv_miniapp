@@ -9,7 +9,11 @@ export function createApp(getVerifiedToken, service, calendar) {
       res.writeHead(status);
       res.end(JSON.stringify({ok}));
     };
-    if (req.url === '/health' && req.method === 'GET') return reply(200,true);
+    if (req.url === '/health' && req.method === 'GET') {
+      const commit = process.env.RENDER_GIT_COMMIT;
+      if (/^[a-f0-9]{40}$/i.test(commit)) res.setHeader('X-Release', commit.slice(0,12));
+      return reply(200,true);
+    }
     const token = getVerifiedToken();
     if (req.url === '/ready' && req.method === 'GET') return reply(token ? 200 : 503, !!token);
     const hook = req.url === '/telegram/update';

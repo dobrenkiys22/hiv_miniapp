@@ -8,7 +8,7 @@ const find = selector => document.querySelector(selector);
 const get = id => document.getElementById('aji-' + id);
 const visible = el => el && el.getClientRects().length && el.offsetHeight;
 
-export function welcome(id) {
+export function welcome(id,autoStart=true) {
   const key = 'hiv.aji.v2.' + id;
   const tour = get('tour');
   const start = get('start');
@@ -198,5 +198,5 @@ export function welcome(id) {
   get('next').onclick = () => step < steps.length - 1 ? show(step+1) : stop();
   get('back').onclick = () => show(step-1);
   get('close').onclick = stop;
-  if (firstVisit && typeof tour.showModal === 'function') start.click();
+  if (autoStart && firstVisit && typeof tour.showModal === 'function') start.click();
 }

@@ -1,29 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {workspace} from './workspace.mjs';
+import {fixture,now,period,jan} from '../tests/workspace-fixture.mjs';
 import {view} from './pilot-data.mjs';
 import {workStorage} from './work-storage.mjs';
 import {accessService} from './access.mjs';
 import {makePin} from './pin.mjs';
 
-const now=Date.UTC(2026,11,21),period='2026_Декабрь_16-31',jan='2027_январь_1-15';
-const previous={year:2026,month:'Декабрь',periodStart:16,periodEnd:31};
-function fixture(){
-  const staff={a:{name:'А',dept:'Зал',managerNote:'private'},b:{name:'Б',dept:'Зал'},c:{name:'С',dept:'Зал'},d:{name:'Д',dept:'Ранеры'}};
-  const roster=Object.keys(staff).map(id=>({active:true,id,work:true,previous,name:staff[id].name}));
-  roster.push({id:'demo',active:true,name:'Тест'});
-  for(const id of ['m','n','z'])roster.push({id,active:true,work:true,role:'manager',name:id,previous});
-  const s={roster,demo:{},links:{},attempts:{}};
-  const docs={
-    'config/main':{month:'январь',year:2027,periodStart:1,periodEnd:15,wishDeadline:'2026-12-21T16:15'},
-    ['schedules/'+period]:{managers:{m:{days:{23:'У'}},n:{days:{23:'В'}}},cells:{a:{days:{23:'У'},zones:{23:'бар'}},b:{days:{23:'В'}}}},
-    ['schedules/'+jan]:{cells:{a:{days:{1:'В'}}}}
-  };
-  const store={staff:async()=>staff,getDoc:async key=>docs[key]?{data:structuredClone(docs[key]),version:'1'}:null,
-    commitWork:async(_,changes)=>{for(const c of changes)Object.assign(docs[c.path]??={},c.data);return true;}};
-  const act=(id,cmd={action:'read'},date=now)=>workspace(store,s,id,date,{period,...cmd});
-  return {act,s,store,docs};
-}
 test('Рабочие и тестовые профили изолированы, смены переключаются по Москве',async()=>{
   const {act,s}=fixture();
   const dec=(await act('a')).pilot;
@@ -66,6 +48,10 @@ test('Обмен доступен только получателю и пере�
 test('Пожелания принадлежат автору и закрываются по сроку. Анонимка не содержит автора',async()=>{
   const {act,docs}=fixture();
   const cmd={action:'wish',wish:{employeeId:'b',period:jan,offDays:[],strictDays:[2],dayComments:{2:'Экзамен'},dayShifts:{},comment:''}};
+  assert.equal((await act('m',cmd)).pilot.wish.dayComments[2],'Экзамен');
+  assert.equal(docs['wishes/'+jan+'_m'].dept,'Менеджеры');
+  assert.equal((await act('n')).pilot.wish,null);
+  assert.equal((await act('m',cmd,Date.UTC(2026,11,21,13,15))).error,'conflict');
   await act('a',cmd);
   assert.equal(docs['wishes/'+jan+'_a'].employeeId,'a');
   assert.equal((await act('b')).pilot.wish,null);
@@ -249,4 +235,39 @@ test('Повторная доставка после сбоя не дублир�
   assert.equal(calls,2);
   assert.equal(s.work.notices.length,1);
   assert.equal(s.work.notices[0].sent,true);
+});
+
+test('Telegram: смены с зоной и без неё, заголовок и кнопки по ролям',async()=>{
+  const {s,store,docs}=fixture();
+  s.links={a:{id:'a',chatId:10},m:{id:'m',chatId:11}};
+  const schedule=docs['schedules/'+period];
+  schedule.cells.a.zones[23]='  Бар  ';
+  schedule.managers.m.zones={23:'   '};
+  const at=Date.UTC(2026,11,22,15);
+  await plan(store,s,at-60000);
+  await plan(store,s,at);
+  const messages=[];
+  const send=delivery({...store,read:async()=>s,save:async()=>true},'mock',async(_,opts)=>{
+    messages.push(JSON.parse(opts.body));
+    return Response.json({ok:true});
+  },()=>at);
+  await send();
+  const button=m=>m.reply_markup.inline_keyboard[0][0];
+  const employee=messages.find(m=>m.chat_id===10);
+  const manager=messages.find(m=>m.chat_id===11);
+  assert.match(employee.text,/Привет, А!.*23 декабря, среда.*Утренняя смена\n📍 Зона — Бар\n/s);
+  assert.doesNotMatch(manager.text,/📍|Зона|undefined|\n\n\n/);
+  const [{offset,length,type}]=employee.entities;
+  assert.equal(type,'bold');
+  assert.equal(employee.text.slice(offset,offset+length),'📅 Завтра у тебя смена');
+  assert.equal(button(employee).text,'Открыть график');
+  messages.length=0;
+  s.work.notices=['task','reminder','events','wishes','wishes'].map((kind,i)=>({
+    kind,id:i===4?'m':'a',key:String(i),text:'<Меню> & зал',until:at+1000,taskId:'t'
+  }));
+  docs['employees/a']={tasks:[{id:'t'}]};
+  await send();
+  assert.deepEqual(messages.map(m=>new URL(button(m).web_app.url).searchParams.get('tab')),
+    ['tasks','tasks','events','wishes','wishes']);
+  assert.ok(messages.every(m=>m.text==='<Меню> & зал'&&!m.parse_mode));
 });

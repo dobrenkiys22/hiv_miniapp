@@ -1,3 +1,4 @@
+import { setupWishes } from '../modules/wishes/index.js';
 import { welcome } from '../modules/aji/index.js';
 import { exitProfile } from './session.js';
 export { loginEmployee, doLogout };
@@ -16,7 +17,10 @@ function loginEmployee(employee) {
   if (tb) tb.classList.remove('tb-hidden');
   const greet = document.getElementById('greeting-name');
   if (greet) greet.textContent = 'Привет, ' + employee.name + ' ❤️';
-  welcome(employee.id);
+  const tab=new URLSearchParams(location.search).get('tab');
+  setupWishes(false,tab==='wishes');
+  const target=tab==='tasks'?'#tb-ach-btn':['sched','events'].includes(tab)?'[data-aji-tab="'+tab+'"]':null;
+  welcome(employee.id,!target && tab!=='wishes');
   // Реальная дата
   const now = new Date();
   const dateEl = document.getElementById('greeting-date');
@@ -25,6 +29,7 @@ function loginEmployee(employee) {
   try { startSwapRequestsListener(); } catch(e) { console.warn('[HiV] swapListener error:', e.message); }
   try { startEmpDocListener(employee.id); } catch(e) { console.warn('[HiV] empDocListener error:', e.message); }
   try { renderAchTab(employee); } catch(e) { console.warn('[HiV] renderAchTab error:', e.message); }
+  if(target)document.querySelector(target)?.click();
 }
 
 function doLogout() {

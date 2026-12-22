@@ -16,9 +16,47 @@ let wishesPeriod = null;
 // { month, year, periodStart, periodEnd, periodKey, monthIdx, wishDeadline }
 const wSt = { off: new Set(), strict: new Set(), shifts: new Map(), dayComments: new Map() };
 
+const wishAuthor = () => state.currentManager || state.currentEmployee;
+
+function deadline(value) {
+  if (!value) return 0;
+  // The admin form stores Moscow local time. The server sends an ISO instant.
+  return Date.parse(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(value) ? value + '+03:00' : value);
+}
+
+export async function setupWishes(manager, requested) {
+  const button = document.querySelector(manager ? '#mgr-wishes-btn' : '[data-aji-tab="wishes"]');
+  const bar = button.closest('.tab-bar');
+  if (manager) bar.before(document.getElementById('tab-wishes'));
+  let timer, previous;
+  const refresh = async () => {
+    let cfg = db.wishConfig;
+    if (!cfg && !db.isWork) {
+      try { cfg = (await db.collection('config').doc('main').get()).data(); }
+      catch { return; }
+    }
+    const remaining = deadline(cfg?.wishDeadline) - Date.now();
+    const open = remaining > 0;
+    button.style.display = open ? '' : 'none';
+    clearTimeout(timer);
+    if (open) timer = setTimeout(refresh, Math.min(remaining, 2147483647));
+    const key = cfg?.key || [cfg?.year,cfg?.month,cfg?.periodStart,cfg?.periodEnd].join('_');
+    if (!open || previous !== key) document.getElementById('wishes-confirm').close();
+    if (button.classList.contains('active')) {
+      if (!open) bar.querySelector('button').click();
+      else if (previous !== key) loadWishesTab();
+      else if (wishesPeriod?.periodKey === key) wishesPeriod.wishDeadline = cfg.wishDeadline;
+    }
+    previous = key;
+  };
+  document.addEventListener('hiv-calendar', refresh);
+  document.addEventListener('visibilitychange', refresh);
+  await refresh();
+  if (requested && button.style.display !== 'none') button.click();
+}
+
 function wIsDeadlinePassed() {
-  if (!wishesPeriod || !wishesPeriod.wishDeadline) return false;
-  return Date.now() > new Date(wishesPeriod.wishDeadline).getTime();
+  return !(deadline(wishesPeriod?.wishDeadline) > Date.now());
 }
 
 function wCountConsec(d) {
@@ -30,7 +68,7 @@ function wCountConsec(d) {
 }
 
 async function loadWishesTab() {
-  if (!state.currentEmployee) return;
+  if (!wishAuthor()) return;
   const loadingEl = document.getElementById('wishes-loading');
   const contentEl = document.getElementById('wishes-content');
   loadingEl.style.display = 'block';
@@ -50,7 +88,7 @@ async function loadWishesTab() {
     wSt.off.clear(); wSt.strict.clear(); wSt.shifts.clear(); wSt.dayComments.clear();
 
     // Загружаем существующее пожелание
-    const docId = `${periodKey}_${state.currentEmployee.id}`;
+    const docId = `${periodKey}_${wishAuthor().id}`;
     const wishSnap = await db.collection('wishes').doc(docId).get();
     let alreadySubmitted = false;
     if (wishSnap.exists) {
@@ -72,37 +110,9 @@ async function loadWishesTab() {
     // Обновляем заголовок
     document.getElementById('wishes-period-title').textContent = `${month} ${year}, ${periodStart}–${periodEnd}`;
 
-    // Бейдж статуса
-    const badge = document.getElementById('wishes-status-badge');
-    const alreadyNote = document.getElementById('wishes-already-note');
-    const submitBtn = document.getElementById('wishes-submit-btn');
-    if (alreadySubmitted) {
-      badge.textContent = 'Подано ✓';
-      badge.style.background = 'rgba(80,200,80,0.13)';
-      badge.style.color = '#6be06b';
-      alreadyNote.style.display = 'block';
-      submitBtn.textContent = 'Обновить пожелания';
-    } else {
-      badge.textContent = 'Не подано';
-      badge.style.background = 'rgba(255,255,255,0.07)';
-      badge.style.color = 'rgba(255,255,255,0.35)';
-      alreadyNote.style.display = 'none';
-      submitBtn.textContent = 'Отправить пожелания';
-    }
-    submitBtn.disabled = false;
-    submitBtn.style.background = '';
-    submitBtn.style.color = '';
-
-    // Дедлайн
-    const closedEl = document.getElementById('wishes-closed');
-    const formEl = document.getElementById('wishes-form');
-    if (wIsDeadlinePassed()) {
-      closedEl.style.display = 'block';
-      formEl.style.display = 'none';
-    } else {
-      closedEl.style.display = 'none';
-      formEl.style.display = 'block';
-    }
+    const edit = document.getElementById('wishes-edit');
+    edit.onclick = () => showWishState(false);
+    showWishState(alreadySubmitted);
 
     // Рендерим календарь и список смен
     buildWishGrid();
@@ -123,7 +133,7 @@ function buildWishGrid() {
   const grid = document.getElementById('wishes-off-grid');
   if (!grid) return;
   grid.innerHTML = '';
-  const vacSet = new Set(state.currentEmployee?.vacationDays || []);
+  const vacSet = new Set(wishAuthor()?.vacationDays || []);
   for (let d = periodStart; d <= periodEnd; d++) {
     const dow = new Date(year, monthIdx, d).getDay();
     const dw = WNDS_W[dow];
@@ -151,7 +161,7 @@ function renderWishCell(cell, d, dw) {
 }
 
 function toggleWishOff(d, cell, dw) {
-  const maxC = state.currentEmployee.maxConsecutive ?? 3;
+  const maxC = wishAuthor().maxConsecutive ?? 3;
   const isHard = wSt.strict.has(d);
   const isSoft = wSt.off.has(d);
   if (!isSoft && !isHard) {
@@ -199,7 +209,7 @@ function renderStrictComments() {
 function applyWishShift(val) {
   if (!wishesPeriod) return;
   const { periodStart, periodEnd } = wishesPeriod;
-  const vacSet = new Set(state.currentEmployee?.vacationDays || []);
+  const vacSet = new Set(wishAuthor()?.vacationDays || []);
   if (val === 'clear') {
     wSt.shifts.clear();
   } else {
@@ -215,7 +225,7 @@ function renderWishShiftList() {
   const { periodStart, periodEnd, year, monthIdx } = wishesPeriod;
   const list = document.getElementById('wish-shift-list');
   if (!list) return;
-  const vacSet = new Set(state.currentEmployee?.vacationDays || []);
+  const vacSet = new Set(wishAuthor()?.vacationDays || []);
   let html = '';
   for (let d = periodStart; d <= periodEnd; d++) {
     const dow = new Date(year, monthIdx, d).getDay();
@@ -259,8 +269,32 @@ function wSetShift(d, val, btn) {
   }
 }
 
-async function submitWishes() {
-  if (!state.currentEmployee || !wishesPeriod) return;
+function showWishState(saved) {
+  const closed = wIsDeadlinePassed();
+  const content = document.getElementById('wishes-content');
+  content.classList.toggle('wish-saved', saved && !closed);
+  document.getElementById('wishes-closed').style.display = closed ? 'block' : 'none';
+  document.getElementById('wishes-form').style.display = closed || saved ? 'none' : 'block';
+  document.getElementById('wishes-already-note').hidden = closed || !saved;
+  const btn = document.getElementById('wishes-submit-btn');
+  btn.disabled = false;
+  btn.textContent = 'Отправить пожелания';
+  document.getElementById('tab-wishes').scrollTop = 0;
+}
+
+function submitWishes() {
+  const dialog = document.getElementById('wishes-confirm');
+  if (dialog.open || wIsDeadlinePassed()) return;
+  document.getElementById('wish-confirm-period').textContent = document.getElementById('wishes-period-title').textContent;
+  dialog.returnValue = '';
+  dialog.onclose = () => {
+    if (dialog.returnValue === 'send') saveWishes();
+  };
+  dialog.showModal();
+}
+
+async function saveWishes() {
+  if (!wishAuthor() || !wishesPeriod) return;
   if (wIsDeadlinePassed()) { alert('Приём пожеланий закрыт'); return; }
 
   const btn = document.getElementById('wishes-submit-btn');
@@ -269,16 +303,16 @@ async function submitWishes() {
 
   try {
     const { periodKey } = wishesPeriod;
-    const docId = `${periodKey}_${state.currentEmployee.id}`;
+    const docId = `${periodKey}_${wishAuthor().id}`;
     const comment = (document.getElementById('wish-comment')?.value || '').trim();
     const dayShifts = Object.fromEntries(wSt.shifts);
     const dayComments = Object.fromEntries(wSt.dayComments);
 
     await db.collection('wishes').doc(docId).set({
-      employeeId  : state.currentEmployee.id,
-      name        : state.currentEmployee.fullName || state.currentEmployee.name,
-      dept        : state.currentEmployee.dept || '',
-      sub         : state.currentEmployee.sub  || state.currentEmployee.dept || '',
+      employeeId  : wishAuthor().id,
+      name        : wishAuthor().fullName || wishAuthor().name,
+      dept        : wishAuthor().dept || '',
+      sub         : wishAuthor().sub  || wishAuthor().dept || '',
       period      : periodKey,
       offDays     : [...wSt.off].sort((a,b)=>a-b),
       strictDays  : [...wSt.strict].sort((a,b)=>a-b),
@@ -289,32 +323,9 @@ async function submitWishes() {
       submittedAt : new Date().toISOString()
     });
 
-    const badge = document.getElementById('wishes-status-badge');
-    badge.textContent = 'Подано ✓';
-    badge.style.background = 'rgba(80,200,80,0.13)';
-    badge.style.color = '#6be06b';
-    document.getElementById('wishes-already-note').style.display = 'block';
-
-    btn.textContent = '✓ Отправлено!';
-    btn.style.background = 'rgba(80,200,80,0.22)';
-    btn.style.color = '#6be06b';
-    setTimeout(() => {
-      btn.disabled = false;
-      btn.textContent = 'Обновить пожелания';
-      btn.style.background = '';
-      btn.style.color = '';
-    }, 2500);
-
-  } catch(e) {
-    console.log('[HiV] Wishes submit error:', e.message);
-    btn.textContent = '⚠️ Ошибка — попробуй снова';
-    btn.style.background = 'rgba(220,60,60,0.22)';
-    btn.style.color = '#ff7070';
-    setTimeout(() => {
-      btn.disabled = false;
-      btn.textContent = 'Отправить пожелания';
-      btn.style.background = '';
-      btn.style.color = '';
-    }, 3000);
+    if (wishesPeriod.periodKey === periodKey) showWishState(true);
+  } catch {
+    btn.disabled = false;
+    btn.textContent = 'Не удалось отправить. Повторить';
   }
 }

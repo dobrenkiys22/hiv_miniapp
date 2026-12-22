@@ -1,3 +1,4 @@
+import { setupWishes } from '../modules/wishes/index.js';
 import { db } from '../services/firebase.js';
 import { renderReviews } from './reviews.js';
 import { exitProfile } from '../core/session.js';
@@ -38,6 +39,11 @@ function loginManager(mgr) {
         .forEach(e => { sel.innerHTML += `<option value="${e.id}">${e.fullName || e.name}</option>`; });
     }
   } catch(e) {}
+  const tab=new URLSearchParams(location.search).get('tab');
+  setupWishes(true,tab==='wishes');
+  if(['sched','tasks','events'].includes(tab)){
+    document.querySelector(`#mgr-tab-bar button[onclick^="switchMgrTab('${tab}'"]`)?.click();
+  }
 }
 
 function doManagerLogout() {

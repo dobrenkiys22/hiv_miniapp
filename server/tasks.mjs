@@ -29,7 +29,7 @@ export async function changeTask(store,s,account,people,cmd,now){
       tasks.some(t=>!t.doneAt&&t.title===title.trim()&&t.deadline===deadline&&t.managerId===account.id))return;
     tasks.push({id:randomUUID(),title:title.trim(),desc:desc.trim(),deadline,managerId:account.id,
       assignedBy:account.name,givenAt:new Date(now).toISOString(),status:'active'});
-    notify(s,[emp.id],'Новая задача от '+account.name+' · '+title.trim()+'\nДедлайн '+shortDate(deadline),now,null,'task');
+    notify(s,[emp.id],'📋 Новая задача\n'+title.trim()+'\n\nОт кого — '+account.name+'\n📅 Дедлайн — '+shortDate(deadline),now,null,'task');
   }else{
     const found=tasks.filter(t=>taskId(t)===cmd.id);
     const t=found[0];
@@ -37,12 +37,12 @@ export async function changeTask(store,s,account,people,cmd,now){
     const pending=t.status==='pending';
     if(cmd.action==='submitTask'&&!manager&&!pending){
       t.status='pending';
-      if(t.managerId)notify(s,[t.managerId],emp.name+' отправляет на проверку задачу «'+t.title+'».',now,null,'task');
+      if(t.managerId)notify(s,[t.managerId],'🔎 Задача на проверке\n'+t.title+'\n\nИсполнитель — '+emp.name,now,null,'task');
     }else if(manager&&t.managerId===account.id&&pending&&['confirmTask','returnTask'].includes(cmd.action)){
       const done=cmd.action==='confirmTask';
       t.status=done?'done':'active';
       if(done)t.doneAt=shortDate(moscowDay(now));
-      notify(s,[emp.id],(done?'Задача принята':'Задача возвращена на доработку')+' · '+t.title,now,null,'task');
+      notify(s,[emp.id],(done?'✅ Задача принята':'🔄 Задача возвращена на доработку')+'\n'+t.title,now,null,'task');
     }else return;
     s.work.notices=(s.work.notices||[]).filter(n=>n.taskId!==cmd.id);
   }

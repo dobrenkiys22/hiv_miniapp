@@ -118,3 +118,19 @@
 .wish-shift-pill.wsp-active {
   background: rgba(245,64,41,0.18); border-color: rgba(245,64,41,0.55); color: #F54029; font-weight: 700;
 }
+
+#wishes-content.wish-saved > div:not(#wishes-already-note),
+#wishes-already-note[hidden] { display:none; }
+#wishes-already-note, #wishes-confirm {
+  padding:1.25rem; text-align:center; color:#fff; line-height:1.5;
+}
+#wishes-already-note { margin:1.25rem 1rem; }
+#wishes-already-note p { margin:0 0 1rem; }
+#wishes-confirm {
+  margin:auto; box-sizing:border-box; width:min(90vw,360px);
+  border:1px solid #ffffff24; border-radius:20px; background:#201e20;
+}
+#wishes-confirm::backdrop { background:#000a; }
+#wishes-confirm h2 { font-size:1.1rem; margin:0; }
+#wishes-confirm p { margin:.4rem 0 1rem; color:#ddd; }
+#wishes-confirm [value=cancel] { margin-top:.6rem; background:#ffffff14; }

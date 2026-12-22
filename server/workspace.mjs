@@ -58,7 +58,7 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
   const next=cfg===prior?w:settings.data.nextPeriod?.published?period(settings.data.nextPeriod):null;
   const wishId='wishes/'+w.key+'_'+self;
   const [schedule,wish,future]=await Promise.all([store.getDoc('schedules/'+cfg.key),
-    manager?null:store.getDoc(wishId),next?store.getDoc('schedules/'+next.key):null]);
+    store.getDoc(wishId),next?store.getDoc('schedules/'+next.key):null]);
   if(!schedule?.data.cells)throw Error('Missing published schedule');
   const cells=publicCells(schedule.data.cells,people,cfg);
   const rawWish=wish?.data;
@@ -103,7 +103,7 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
     const write=await changeTask(store,s,account,people,cmd,now);
     if(!write)return conflict;
     writes.push(write);
-  }else if(manager){
+  }else if(manager&&cmd.action!=='wish'){
     if(cmd.action==='createEvent'){
       if(!publishEvent(s,cmd.event,account,now))return conflict;
     }else{
@@ -126,10 +126,11 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
       s.work.notices=(s.work.notices||[]).filter(n=>n.requestId!==r.id);
       for(const id of ids){
         const after=raw[id]?.days?.[d];
-        notify(s,[id],d+' · '+cfg.month+' · '+(approved?'Менеджер подтвердил замену. Теперь у тебя '+(!after||after==='off'?'выходной':after)+'.':'Менеджер отклонил замену. График без изменений.'),now);
+        notify(s,[id],(approved?'✅ Замена согласована':'❌ Замена отклонена')+'\n'+d+' · '+cfg.month+' · '+(approved?'Менеджер подтвердил замену. Теперь у тебя '+(!after||after==='off'?'выходной':after)+'.':'Менеджер отклонил замену. График без изменений.'),now);
       }
     }
   }else if(cmd.action==='wish'){
+    const author=manager?{name:account.name,dept:'Менеджеры',sub:'Менеджеры',maxConsecutive:3}:me;
     const v=cmd.wish;
     if(!Number.isFinite(cutoff)||now>=cutoff||v?.period!==w.key||!validWish(v,w))return conflict;
     const {offDays,strictDays,dayComments,dayShifts,comment}=v;
@@ -139,9 +140,9 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
     let n=0;
     for(let d=w.periodStart;d<=w.periodEnd;d++){
       n=off.has(d)?n+1:0;
-      if(n>me.maxConsecutive)return conflict;
+      if(n>author.maxConsecutive)return conflict;
     }
-    writes.push({path:wishId,version:wish?.version,data:{employeeId:self,period:w.key,name:me.name,dept:me.dept,sub:me.sub,
+    writes.push({path:wishId,version:wish?.version,data:{employeeId:self,period:w.key,name:author.name,dept:author.dept,sub:author.sub,
       offDays,strictDays,dayComments,dayShifts,comment,shiftGroups:[],submittedAt:new Date(now).toISOString()}});
   }else if(cmd.action==='feedback'){
     if(typeof cmd.text!=='string'||!cmd.text.trim()||cmd.text.length>2000||/[<>]/.test(cmd.text))return conflict;
@@ -162,7 +163,7 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
     requests.push(r);
     s.work={...s.work,requests};
     const recipients=people.filter(p=>eligible(r,p.id)).map(p=>p.id);
-    notify(s,recipients,me.name+(other?' предлагает обмен':' отдаёт смену')+' · '+d+' '+cfg.month+' · '+r.fromShift+'. Открой график в HiV.',now,r.id,'offer');
+    notify(s,recipients,'🔄 '+me.name+(other?' предлагает обмен':' отдаёт смену')+' · '+d+' '+cfg.month+' · '+r.fromShift+'.',now,r.id,'offer');
   }else if(['accepted','declined'].includes(cmd.action)){
     const r=requests.find(r=>r.id===cmd.id&&r.status==='pending'&&eligible(r,self)&&!r.declined?.includes(self));
     if(!r)return conflict;
@@ -173,12 +174,12 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
       s.work.notices=(s.work.notices||[]).filter(n=>n.requestId!==r.id);
       Object.assign(r,{status:'review',toEmployeeId:self,toEmployeeName:me.name,toShift:shift(self,r.day)});
       delete r.declined;
-      notify(s,ids,r.day+' · '+cfg.month+' · '+r.fromEmployeeName+' ('+r.fromShift+') и '+me.name+
+      notify(s,ids,'🔄 Согласуй замену\n'+r.day+' · '+cfg.month+' · '+r.fromEmployeeName+' ('+r.fromShift+') и '+me.name+
         ' ('+(r.type==='give'?'выходной':r.toShift)+'). Согласуй замену на главной странице HiV.',now,r.id);
     }else if(r.type==='swap'){
       s.work.requests=requests.filter(x=>x!==r);
       s.work.notices=(s.work.notices||[]).filter(n=>n.requestId!==r.id);
-      notify(s,[r.fromEmployeeId],me.name+' отклонил(а) обмен на '+r.day+' '+cfg.month+'.',now);
+      notify(s,[r.fromEmployeeId],'❌ '+me.name+' отклонил(а) обмен на '+r.day+' '+cfg.month+'.',now);
     }
     else (r.declined??=[]).push(self);
   }else return conflict;

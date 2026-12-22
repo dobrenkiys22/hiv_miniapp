@@ -4,6 +4,23 @@ import {moscowDay,shortDate} from './tasks.mjs';
 import {notify} from './notify.mjs';
 
 const day=86400000;
+function shiftMessage(person,iso,rawShift,zone){
+  const [shift,inlineZone]=String(rawShift).split('/');
+  const name=person.name?.trim();
+  const day=new Date(iso);
+  const date=day.toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'})+', '+
+    day.toLocaleDateString('ru-RU',{weekday:'long',timeZone:'UTC'});
+  const label=shift==='У'?'☀️ Утренняя смена':shift==='Д12'?'🌤 Дневная смена · Д12':
+    /^В(15|16|18)?$/.test(shift)?'🌙 Вечерняя смена'+(shift==='В'?'':' · '+shift):'🕒 Смена · '+shift;
+  const place=String(zone||'').trim()||inlineZone?.trim();
+  return [
+    name?'👋 Привет, '+name+'!':'👋 Привет!',
+    '📅 Завтра у тебя смена',
+    [date,label,...(place?['📍 Зона — '+place]:[])].join('\n'),
+    'До встречи в HiV ❤️'
+  ].join('\n\n');
+}
+
 function covers(cfg,iso){
   if(!cfg)return false;
   const d=new Date(iso);
@@ -26,13 +43,13 @@ export async function plan(store,s,now){
   if(!old&&evening)next.evening=today;
   if(old){
     const fresh=events.filter(e=>!old.events.includes(e.id));
-    if(fresh.length)notify(s,audience.map(a=>a.id),'Новые события в HiV\n'+fresh.slice(0,5).map(e=>
+    if(fresh.length)notify(s,audience.map(a=>a.id),'🎉 Новые события в HiV\n'+fresh.slice(0,5).map(e=>
       shortDate(e.sortKey)+(e.time?' · '+e.time:'')+' · '+e.title).join('\n')+
       (fresh.length>5?'\nЕщё '+(fresh.length-5)+' в календаре.':''),now,null,'events');
     if(old.open!==open){
-      const label=open?'Открыт сбор пожеланий на '+cfg.month+' · '+cfg.periodStart+'–'+cfg.periodEnd+
-        '. До '+shortDate(cfg.wishDeadline.slice(0,10))+' в '+cfg.wishDeadline.slice(11,16)+' МСК.':'Сбор пожеланий закрыт.';
-      notify(s,audience.map(a=>a.id),label,now,null,'wishes');
+      const label=open?'📝 Открыт сбор пожеланий на '+cfg.month+' · '+cfg.periodStart+'–'+cfg.periodEnd+
+        '. До '+shortDate(cfg.wishDeadline.slice(0,10))+' в '+cfg.wishDeadline.slice(11,16)+' МСК.':'✅ Сбор пожеланий закрыт.';
+      notify(s,audience.map(a=>a.id),label,now,null,open?'wishes':'wishesClosed');
     }
     if(evening&&next.evening!==today){
       const tomorrow=moscowDay(now+day),week=moscowDay(now+7*day);
@@ -47,13 +64,13 @@ export async function plan(store,s,now){
         const row=(manager?schedule?.managers:schedule?.cells)?.[id];
         const shift=row?.days?.[d];
         if(shift&&shift!=='off'&&!(manager?person:staff[id]).vacationDays?.includes(d)){
-          notify(s,[id],'Завтра, '+shortDate(tomorrow)+', твоя смена · '+shift+(row.zones?.[d]?' · '+row.zones[d]:''),now,null,'shift');
+          notify(s,[id],shiftMessage(manager?person:staff[id],tomorrow,shift,row.zones?.[d]),now,null,'shift');
           work.notices.at(-1).until=until;
         }
         if(manager)continue;
         for(const t of staff[id].tasks||[]){
           if(t.doneAt||['pending','done'].includes(t.status)||![tomorrow,week].includes(t.deadline))continue;
-          notify(s,[id],(t.deadline===tomorrow?'Завтра дедлайн':'До дедлайна 7 дней')+' · '+shortDate(t.deadline)+'\n'+t.title,now,null,'reminder');
+          notify(s,[id],(t.deadline===tomorrow?'🔔 Завтра дедлайн':'⏳ До дедлайна 7 дней')+' · '+shortDate(t.deadline)+'\n'+t.title,now,null,'reminder');
           Object.assign(work.notices.at(-1),{taskId:taskId(t),until});
         }
       }
