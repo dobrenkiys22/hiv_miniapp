@@ -56,18 +56,23 @@ export async function workspace(store,s,self,now,cmd={action:'read'}) {
   // The roster is signed off by the owner. Never guess a schedule from a demo period.
   const prior=account.previous && period(account.previous);
   const cfg=prior && dateOf(prior,prior.periodEnd+1)>now && dateOf(w,w.periodStart)>now ? prior : {...w};
-  const next=cfg===prior?w:settings.data.nextPeriod?.published?period(settings.data.nextPeriod):null;
+  const publication=settings.data.nextPeriod;
+  const staffPeriod=publication?.published?period(publication):null;
+  const managerPeriod=publication?.manager?.published?managerMonth(publication.manager):null;
+  const next=!manager&&staffPeriod&&dateOf(staffPeriod,staffPeriod.periodStart)>now&&staffPeriod.key!==cfg.key?staffPeriod:null;
+  const showStaff=dateOf(cfg,cfg.periodStart)<=now||staffPeriod?.key===cfg.key;
   const month=managerMonth(cfg);
   const target=manager?managerMonth(w):w;
   const wishId='wishes/'+target.key+'_'+self;
-  const upcoming=manager&&next?managerMonth(next):null;
+  const showManagers=dateOf(month,1)<=now||managerPeriod?.key===month.key;
+  const upcoming=manager&&managerPeriod&&managerPeriod.iso>month.iso?managerPeriod:null;
   const [schedule,wish,future,monthly,nextMonthly]=await Promise.all([store.getDoc('schedules/'+cfg.key),
     store.getDoc(wishId),next?store.getDoc('schedules/'+next.key):null,
     store.getDoc('schedules/'+month.key),
     upcoming&&upcoming.key!==month.key?store.getDoc('schedules/'+upcoming.key):null]);
-  const managerRows=monthly?.data.managers??schedule?.data.managers??{};
-  if(!schedule?.data.cells&&!manager)throw Error('Missing published schedule');
-  const cells=publicCells(schedule?.data.cells||{},people,cfg);
+  const managerRows=showManagers?(monthly?.data.managers??schedule?.data.managers??{}):{};
+  if(showStaff&&!schedule?.data.cells&&!manager)throw Error('Missing published schedule');
+  const cells=publicCells(showStaff?schedule?.data.cells||{}:{},people,cfg);
   const rawWish=wish?.data;
   const saved=rawWish?.employeeId===self&&rawWish.period===target.key?{
     offDays:rawWish.offDays,strictDays:rawWish.strictDays,dayComments:rawWish.dayComments,

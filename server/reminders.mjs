@@ -48,9 +48,11 @@ export async function plan(store,s,now){
     catch { console.warn('Invalid next schedule period'); }
   }
   const published=publication?.key||'';
+  const managerPublication=cfg.nextPeriod?.manager?.published?managerMonth(cfg.nextPeriod.manager):null;
   const birthdayTime=new Date(now+10800000).getUTCHours()>=10;
   const next={events:events.map(e=>e.id).sort(),open,evening:old?.evening||''};
   next.published=published;
+  next.managerPublished=managerPublication?.key||'';
   next.wishReminder=old?.wishReminder||'';
   next.birthdayDay=old?.birthdayDay||'';
   next.deadline=open?cfg.wishDeadline:'';
@@ -63,16 +65,19 @@ export async function plan(store,s,now){
     if(fresh.length)notify(s,audience.map(a=>a.id),(fresh.length===1?'🎉 Новое событие в HiV!':'🎉 Новые события в HiV!')+'\n\n'+
       fresh.slice(0,5).map(e=>e.title+'\n'+eventLine(e)).join('\n\n')+
       (fresh.length>5?'\nЕщё '+(fresh.length-5)+' в календаре.':'')+'\n\nЗагляни в события, там все подробности ❤️',now,null,'events');
-    if(publication && old.published!==undefined && old.published!==published){
-      const schedule=(await store.getDoc('schedules/'+published))?.data;
-      // Keep the publication pending until the schedule is actually available.
-      if(!schedule?.cells||!Object.values(schedule.cells).some(row=>Object.values(row.days||{}).some(v=>v&&v!=='off'))){
-        next.published='';
-      }else{
-        const until=Date.parse(managerMonth(publication).iso+'-'+String(publication.periodEnd).padStart(2,'0')+'T00:00:00+03:00')+day;
-        if(until>now)notify(s,audience.filter(a=>a.role!=='manager').map(a=>a.id),
-          '📅 График готов и опубликован!\n\n🗓 '+range(publication)+'\n\nТвои смены уже доступны в приложении. Загляни в график и планируй свои выходные ❤️',now,null,'schedule',{published,until:Math.min(now+7*day,until)});
+    for(const [target,manager] of [[publication,false],[managerPublication,true]]){
+      const field=manager?'managerPublished':'published';
+      if(!target||old[field]===target.key||(!manager&&old[field]===undefined))continue;
+      const schedule=(await store.getDoc('schedules/'+target.key))?.data;
+      const rows=manager?schedule?.managers:schedule?.cells;
+      if(!Object.values(rows||{}).some(row=>Object.entries(row.days||{}).some(
+        ([d,v])=>d>=target.periodStart&&d<=target.periodEnd&&v&&v!=='off'))){
+        next[field]='';
+        continue;
       }
+      const until=Date.parse(managerMonth(target).iso+'-'+String(target.periodEnd).padStart(2,'0')+'T00:00:00+03:00')+day;
+      if(until>now)notify(s,audience.filter(a=>(a.role==='manager')===manager).map(a=>a.id),
+        '📅 График готов и опубликован!\n\n🗓 '+range(target)+'\n\nТвои смены уже доступны в приложении. Загляни в график и планируй свои выходные ❤️',now,null,'schedule',{published:target.key,until:Math.min(now+7*day,until)});
     }
     if(birthdayTime && next.birthdayDay!==today){
       next.birthdayDay=today;
@@ -113,10 +118,11 @@ export async function plan(store,s,now){
     }
     if(evening&&next.evening!==today){
       const tomorrow=moscowDay(now+day),week=moscowDay(now+7*day);
-      const schedulePeriod=[cfg,cfg.nextPeriod?.published&&cfg.nextPeriod,roster.find(a=>a.previous)?.previous].find(c=>covers(c,tomorrow));
+      const schedulePeriod=[publication,covers(cfg,today)&&cfg,roster.find(a=>a.previous)?.previous].find(c=>covers(c,tomorrow));
       const schedule=schedulePeriod?(await store.getDoc('schedules/'+period(schedulePeriod).key))?.data:null;
       const monthly=await store.getDoc('schedules/managers_'+tomorrow.slice(0,7));
-      const managerRows=monthly?.data.managers??schedule?.managers;
+      const showManagers=tomorrow.slice(0,7)===today.slice(0,7)||covers(managerPublication,tomorrow);
+      const managerRows=showManagers?(monthly?.data.managers??schedule?.managers):null;
       const staff=await store.staff();
       const d=Number(tomorrow.slice(-2));
       const until=Date.parse(tomorrow+'T00:00:00+03:00');

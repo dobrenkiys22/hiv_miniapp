@@ -13,7 +13,7 @@ function closeMonth() {
   document.getElementById('cell-popup').classList.remove('open');
 }
 
-async function oldRows(cfg) {
+export async function oldRows(cfg) {
   const snapshot = await state.db.collection('schedules').get();
   const parts = [];
   for (const doc of snapshot.docs) {
@@ -40,6 +40,7 @@ export function setupMonthSelector(render) {
     const cfg = selectedMonth(picker.value);
     const ref = state.db.collection('schedules').doc(cfg.key);
     const view = active = {cfg,ref,rows:null,wishes:[]};
+    render();
     table.textContent = 'Загрузка…';
     function failed() {
       if (active !== view) return;

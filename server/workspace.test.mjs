@@ -7,7 +7,8 @@ import {accessService} from './access.mjs';
 import {makePin} from './pin.mjs';
 
 test('Рабочие и тестовые профили изолированы, смены переключаются по Москве',async()=>{
-  const {act,s}=fixture();
+  const {act,s,docs}=fixture();
+  docs['config/main'].nextPeriod={year:2027,month:'январь',periodStart:1,periodEnd:15,published:true};
   const dec=(await act('a')).pilot;
   assert.equal(dec.config.key,period);
   assert.equal(dec.nextCells.a.days[1],'В');
@@ -209,6 +210,7 @@ test('Смена на границе года, только новые собы�
   s.links={x:{id:'a',chatId:10}};
   const event={id:'old',sortKey:'2027-01-03',title:'Старое'};
   s.calendar={events:{old:event}};
+  docs['config/main'].nextPeriod={year:2027,month:'январь',periodStart:1,periodEnd:15,published:true};
   const at=Date.UTC(2026,11,31,15);
   await plan(store,s,at-1);
   docs['config/main'].wishDeadline='2027-01-01T10:00';
@@ -465,4 +467,33 @@ test('Имя принявшего обмен получает автор, пос
   assert.match(waiting[0].text,/Б подтверждает обмен на 23 декабря.*решения менеджера/s);
   await act('m',{action:'approve',id});
   assert.ok(!s.work.notices.some(n=>n.kind==='waiting'));
+});
+
+test('Публикации независимы, скрытие не удаляет смены и не дублирует рассылку',async()=>{
+  const {act,docs,s,store}=fixture();
+  const cfg=docs['config/main'];
+  const month={year:2027,month:'январь',published:true};
+  docs['schedules/managers_2027-01']={cells:{},managers:{m:{days:{2:'Х'}}}};
+  s.links={a:{id:'a',chatId:10},m:{id:'m',chatId:11}};
+  await plan(store,s,now);
+  assert.equal((await act('a')).pilot.nextCells,null);
+  assert.ok(!(await act('m')).pilot.upcomingManager);
+  cfg.nextPeriod={manager:month};
+  await plan(store,s,now+1);
+  assert.equal((await act('m')).pilot.upcomingManager.row.days[2],'Х');
+  assert.equal((await act('a')).pilot.nextCells,null);
+  assert.deepEqual(s.work.notices.map(n=>n.id),['m']);
+  assert.match(s.work.notices[0].text,/1–31 января/);
+  Object.assign(cfg.nextPeriod,month,{periodStart:1,periodEnd:15});
+  await plan(store,s,now+2);
+  assert.equal((await act('a')).pilot.nextCells.a.days[1],'В');
+  cfg.nextPeriod.manager.published=false;
+  await plan(store,s,now+3);
+  assert.ok(!(await act('m')).pilot.upcomingManager);
+  assert.equal((await act('a')).pilot.nextCells.a.days[1],'В');
+  cfg.nextPeriod.published=false;
+  await plan(store,s,now+4);
+  assert.equal((await act('a')).pilot.nextCells,null);
+  assert.deepEqual(s.work.notices.map(n=>n.id),['m','a']);
+  assert.equal(docs['schedules/managers_2027-01'].managers.m.days[2],'Х');
 });

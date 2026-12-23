@@ -8,7 +8,7 @@ import { renderWishes, renderStatus, renderExceptions } from './wishes.js';
 import { renderAdmin } from './settings-view.js';
 import { renderVacations } from './vacations.js';
 import { resetSchedListener, resetWishesListener } from './listeners.js';
-export { syncSub, savePeriodCfg, saveNorms, publishNextPeriod, unpublishNextPeriod, clearWishes, clearExceptions, clearSched };
+export { syncSub, savePeriodCfg, saveNorms, clearWishes, clearExceptions, clearSched };
 
 function syncSub() {
   const dept = document.getElementById('ne-dept').value;
@@ -62,35 +62,6 @@ async function saveNorms() {
     renderSchedGrid();
     toast('Нормы сохранены ✓');
   } catch(e) { console.error(e); toast('Ошибка сохранения'); }
-}
-
-async function publishNextPeriod() {
-  const month = document.getElementById('np-month').value.trim();
-  const year = parseInt(document.getElementById('np-year').value) || new Date().getFullYear();
-  const periodStart = parseInt(document.getElementById('np-start').value);
-  const periodEnd = parseInt(document.getElementById('np-end').value);
-  if (!month || !periodStart || !periodEnd) {
-    document.getElementById('np-status').textContent = '⚠️ Заполни все поля';
-    return;
-  }
-  try {
-    await state.db.collection('config').doc('main').update({
-      nextPeriod: { month, year, periodStart, periodEnd, published: true }
-    });
-    void changeCalendar({action:'checkNotices'}).catch(()=>{});
-    document.getElementById('np-status').textContent = `✅ Опубликовано: ${month} ${year} (${periodStart}–${periodEnd})`;
-  } catch(e) {
-    document.getElementById('np-status').textContent = '❌ Ошибка: ' + e.message;
-  }
-}
-
-async function unpublishNextPeriod() {
-  try {
-    await state.db.collection('config').doc('main').update({ nextPeriod: firebase.firestore.FieldValue.delete() });
-    document.getElementById('np-status').textContent = 'Скрыто от сотрудников';
-  } catch(e) {
-    document.getElementById('np-status').textContent = '❌ Ошибка: ' + e.message;
-  }
 }
 
 async function clearWishes() {

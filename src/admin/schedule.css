@@ -143,3 +143,21 @@
 }
 .schedule-modes button[aria-pressed=true] { background:#bc3826; color:white; }
 .schedule-modes button { cursor:pointer; }
+
+.publish-bar {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
+  padding:10px 12px max(10px,env(safe-area-inset-bottom)); border-top:1px solid var(--b-soft);
+  background:var(--panel); flex:none;
+}
+.publish-bar button {
+  display:grid; align-content:center; gap:4px; background:#842333; color:white;
+  padding:10px 4px; border-radius:11px; font-size:clamp(13px,2.1vw,15px); line-height:1.15;
+}
+.publish-bar span { font-size:12px; opacity:.87; }
+.publish-bar .published { background:#235747; }
+.publish-bar button:disabled { opacity:.6; }
+
+body:has(#tab-schedule.active) #toast {
+  bottom:calc(6.5rem + env(safe-area-inset-bottom)); width:max-content;
+  max-width:92vw; white-space:normal; text-align:center;
+}

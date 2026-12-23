@@ -1,3 +1,4 @@
+import {renderPublication} from './publication.js';
 import { setupMonthSelector, currentMonth, saveManagerCell, managerShifts } from './manager-month.js';
 import { ZONE_CLR, ZONES, RUNNER_ZONES, WNDS } from './state.js';
 import { state } from './shared.js';
@@ -35,6 +36,7 @@ setupMonthSelector(renderSchedGrid);
 
 function renderSchedGrid() {
   const monthly = currentMonth();
+  renderPublication();
   if (monthly && !monthly.rows) return;
   const { periodStart:s, periodEnd:e, month, year } = monthly?.cfg || state.appCfg;
   const mn   = monthNum(month);

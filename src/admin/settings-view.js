@@ -14,20 +14,6 @@ function renderAdmin() {
   document.getElementById('cfg-end').value      = state.appCfg.periodEnd   || 15;
   const dlEl = document.getElementById('cfg-deadline');
   if (dlEl) dlEl.value = state.appCfg.wishDeadline || '';
-  // Pre-fill next period if exists
-  if (state.appCfg.nextPeriod) {
-    const np = state.appCfg.nextPeriod;
-    const npMonthEl = document.getElementById('np-month');
-    const npYearEl = document.getElementById('np-year');
-    const npStartEl = document.getElementById('np-start');
-    const npEndEl = document.getElementById('np-end');
-    if (npMonthEl) npMonthEl.value = np.month || '';
-    if (npYearEl) npYearEl.value = np.year || '';
-    if (npStartEl) npStartEl.value = np.periodStart || '';
-    if (npEndEl) npEndEl.value = np.periodEnd || '';
-    const npStatus = document.getElementById('np-status');
-    if (npStatus && np.published) npStatus.textContent = `✅ Опубликовано: ${np.month} ${np.year} (${np.periodStart}–${np.periodEnd})`;
-  }
   // Fill norm inputs from appCfg.norms (fallback to current NORMS)
   const _n = state.appCfg.norms || {};
   const _sv = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };

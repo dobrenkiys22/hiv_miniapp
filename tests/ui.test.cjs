@@ -67,7 +67,7 @@ function fakeFirebase({ peer, request, denied, outside, guest, stranger }) {
     onAuthStateChanged(fn) { queueMicrotask(() => fn(this.currentUser));return () => {}; }
   };
   window.firebase = { apps: [], initializeApp() {}, auth:()=>auth, firestore: () => ({ collection: ref, async runTransaction(fn) {
-    await fn({get:r=>r.get(),set:(r,value)=>{data.schedules[r.id]=structuredClone(value);}});
+    return fn({get:r=>r.get(),update:(r,patch)=>Object.assign(data.config[r.id],structuredClone(patch)),set:(r,value)=>{data.schedules[r.id]=structuredClone(value);}});
   } }) };
 }
 
@@ -738,6 +738,7 @@ test('Рабочий вход через Telegram показывает дека�
   const docs={'config/main':{year:2027,month:'январь',periodStart:1,periodEnd:15,wishDeadline:'2026-12-21T16:15'},
     'schedules/2026_Декабрь_16-31':{cells:{alice:{days:{23:'У'}}}},
     'schedules/2027_январь_1-15':{cells:{alice:{days:{2:'В'}}}}};
+  docs['config/main'].nextPeriod={year:2027,month:'январь',periodStart:1,periodEnd:15,published:true};
   const {pilot}=await workspace({staff:async()=>({alice:{name:'Алиса',dept:'Зал'}}),getDoc:async key=>docs[key]?{data:docs[key]}:null},
     {roster:[{id:'alice',work:true,active:true,previous}]},'alice',Date.UTC(2026,11,21,12));
   const profiles=[require('node:crypto').createHash('sha256').update('employee:alice').digest('hex')];
@@ -963,6 +964,7 @@ test('Админка: отдельный месяц менеджеров сох�
 test('Менеджер в Telegram: месячные пожелания и общий комментарий без выбора смен',async t=>{
   const {fixture,now,period}=await import('./workspace-fixture.mjs');
   const {act,docs}=fixture();
+  docs['config/main'].nextPeriod={manager:{year:2027,month:'январь',published:true}};
   docs['schedules/managers_2027-01']={cells:{},managers:{m:{days:{31:'Х'}}}};
   docs['schedules/'+period].managers.n.days[24]='Х';
   docs['schedules/'+period].cells.d={days:{23:'Д12',24:'В'},zones:{24:'мангал'}};
@@ -1236,5 +1238,44 @@ test('Админка: обновлённая страница открывает
   const assets=await p.evaluate(()=>performance.getEntriesByType('resource').map(e=>new URL(e.name)).filter(u=>u.pathname.includes('/src/admin/')).map(u=>[u.pathname.split('/').pop(),u.search]));
   for(const name of ['main.js','calendar.js','employees.js','managers.js','settings-view.js','team-access.js','settings.css']){
     assert.ok(assets.some(([file,version])=>file===name&&version),name);
+  }
+});
+
+test('Админка: две публикации под графиком, разные периоды, скрытие и отмена',async t=>{
+  const p=await open(t,true);
+  await p.waitForSelector('#screen-manager');
+  await p.clock.setFixedTime(new Date('2030-07-14T12:00:00Z'));
+  const staff=p.locator('#tab-schedule #publish-staff'), managers=p.locator('#tab-schedule #publish-managers');
+  const current=()=>p.evaluate(()=>window.testData.config.main.nextPeriod);
+  assert.equal(await p.locator('#next-period-card').count(),0);
+  let accept=false;
+  p.on('dialog',d=>accept?d.accept():d.dismiss());
+  await staff.click();
+  assert.equal(await current(),undefined);
+  accept=true;
+  await staff.click();
+  assert.ok((await current()).published);
+  await p.click('#manager-period');
+  await p.locator('#manager-month').evaluate(el=>{el.value='2030-09';el.dispatchEvent(new Event('change'));});
+  await managers.click();
+  assert.ok(!(await current()).manager);
+  await p.evaluate(()=>{window.testData.schedules['managers_2030-09']={cells:{},managers:{bob:{days:{2:'Х'}}}};});
+  await managers.click();
+  const published=await current();
+  assert.equal(published.manager.month,'сентябрь');
+  assert.equal(published.manager.periodEnd,30);
+  assert.equal(published.periodEnd,15);
+  assert.ok(published.manager.published&&published.published);
+  await managers.click();
+  assert.equal((await current()).manager.published,false);
+  assert.ok((await current()).published);
+  await staff.click();
+  assert.equal((await current()).published,false);
+  for(const width of [320,390,1100]){
+    await p.setViewportSize({width,height:740});
+    for(const b of [staff,managers]){
+      const box=await b.boundingBox();
+      assert.ok(box.width>0&&box.x>=0&&box.x+box.width<=width+1&&box.y+box.height<=741);
+    }
   }
 });

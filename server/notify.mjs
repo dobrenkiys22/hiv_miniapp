@@ -49,7 +49,7 @@ export function delivery(store,token,request=fetch,clock=Date.now){
       if(n.kind==='eventReminder' && (!attending(s,n.eventId,n.id)||!s.calendar?.events?.[n.eventId]||s.calendar.events[n.eventId].past)){
         results.set(n.key,true);continue;
       }
-      if(n.kind==='schedule' && n.published!==s.work.timeline?.published){
+      if(n.kind==='schedule' && n.published!==s.work.timeline?.[person.role==='manager'?'managerPublished':'published']){
         results.set(n.key,true);continue;
       }
       if(n.kind==='wishReminder'){

@@ -23,7 +23,7 @@
 <link rel="stylesheet" href="./src/admin/login.css">
 <link rel="stylesheet" href="./src/admin/forms.css">
 <link rel="stylesheet" href="./src/admin/dashboard.css">
-<link rel="stylesheet" href="./src/admin/schedule.css">
+<link rel="stylesheet" href="./src/admin/schedule.css?v=pub1">
 <link rel="stylesheet" href="./src/admin/settings.css?v=8dae30e">
 <link rel="stylesheet" href="./src/modules/events/participants.css">
 </head>
@@ -241,6 +241,10 @@
         <div class="grid-wrap">
           <table class="sched-tbl" id="sched-tbl"></table>
         </div>
+        <div class="publish-bar" aria-label="Публикация графика">
+          <button type="button" id="publish-staff"></button>
+          <button type="button" id="publish-managers"></button>
+        </div>
       </div>
       <!-- WISHES TAB -->
       <div class="tab-panel" id="tab-wishes">
@@ -398,23 +402,6 @@
               <button class="btn-xs prim" onclick="saveNorms()">Сохранить нормы</button>
             </div>
           </div>
-          <!-- Next Period -->
-          <div class="adm-section" id="next-period-card">
-            <h3>📅 Следующий период</h3>
-            <div class="adm-row">
-              <div class="adm-f"><label>Месяц</label><input id="np-month" placeholder="октябрь"></div>
-              <div class="adm-f"><label>Год</label><input id="np-year" type="number" placeholder="2026"></div>
-            </div>
-            <div class="adm-row">
-              <div class="adm-f"><label>День начала</label><input id="np-start" type="number" min="1" max="31"></div>
-              <div class="adm-f"><label>День конца</label><input id="np-end" type="number" min="1" max="31"></div>
-            </div>
-            <div class="btn-row">
-              <button class="btn-xs prim" onclick="publishNextPeriod()">✅ Опубликовать сотрудникам</button>
-              <button class="btn-xs" onclick="unpublishNextPeriod()">Скрыть</button>
-            </div>
-            <div id="np-status" style="font-size:0.75rem;color:var(--t-ghost);margin-top:0.5rem;"></div>
-          </div>
           <!-- Add employee -->
           <div class="adm-section">
             <h3>Добавить сотрудника</h3>
@@ -494,14 +481,17 @@
 <script type="importmap">
 {
   "imports": {
+    "./src/admin/settings.js": "./src/admin/settings.js?v=pub1",
+    "./src/admin/schedule.js": "./src/admin/schedule.js?v=pub1",
+    "./src/admin/manager-month.js": "./src/admin/manager-month.js?v=pub1",
     "./src/admin/calendar.js": "./src/admin/calendar.js?v=8dae30e",
     "./src/admin/employees.js": "./src/admin/employees.js?v=8dae30e",
     "./src/admin/managers.js": "./src/admin/managers.js?v=8dae30e",
-    "./src/admin/settings-view.js": "./src/admin/settings-view.js?v=8dae30e",
+    "./src/admin/settings-view.js": "./src/admin/settings-view.js?v=pub1",
     "./src/admin/team-access.js": "./src/admin/team-access.js?v=8dae30e"
   }
 }
 </script>
-<script type="module" src="./src/admin/main.js?v=8dae30e"></script>
+<script type="module" src="./src/admin/main.js?v=pub1"></script>
 </body>
 </html>
